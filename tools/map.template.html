@@ -100,11 +100,21 @@ reg('sites', `Lander crash sites (${D.sites.length})`, sites, true);
 const gates = L.layerGroup();
 for (const [i, g] of D.gates.entries()) {
   L.circleMarker(P(g.x, g.z), { radius: 9, color: '#e040fb', weight: 3, fillColor: '#4a148c', fillOpacity: 0.8 })
-    .bindPopup(`<b>Portal gate ${i + 1}</b><br>${pos(g.x, g.z)}, yaw ${g.yaw}°<br>Active only at the storm peak (2.5 min). Walk into the beam from the front.<br>Sends you to the underground complex (${gps(g.tx, g.tz)}).`).addTo(gates);
+    .bindPopup(`<b>Portal gate ${i + 1}</b><br>${pos(g.x, g.z)}, yaw ${g.yaw}°<br>Teleports for 2 min once the dust storm reaches it (after a 1 min spin-up). Walk into the beam from the front.<br>Sends you to plume room ${i + 1} in the underground complex (${gps(g.tx, g.tz)}), one of ${g.n} random points.`).addTo(gates);
   L.marker(P(g.x, g.z), { icon: L.divIcon({ className: 'gate', html: '◎ Gate ' + (i + 1), iconAnchor: [20, -12] }), interactive: false }).addTo(gates);
   L.polyline([P(g.x, g.z), P(g.tx, g.tz)], { color: '#e040fb', weight: 1, dashArray: '6 8', opacity: 0.6, interactive: false }).addTo(gates);
 }
 reg('gates', `Portal gates (${D.gates.length})`, gates, true);
+
+const plumes = L.layerGroup();
+for (const p of D.plumes) {
+  L.circleMarker(P(p.x, p.z), { radius: 7, color: '#80deea', weight: 2, fillColor: '#006064', fillOpacity: 0.9 }).bindPopup(`<b>Plume ${p.n} exit beam</b><br>${pos(p.x, p.z)} (underground)<br>Always on. Walk into it to go up to one of ${p.targets.length} surface points (2 m scatter).`).addTo(plumes);
+  for (const [x, z] of p.targets) {
+    L.circleMarker(P(x, z), { radius: 4, color: '#80deea', weight: 1, fillColor: '#80deea', fillOpacity: 0.8 }).bindTooltip(`Plume ${p.n} surface exit<br>${gps(x, z)}`).addTo(plumes);
+    L.polyline([P(p.x, p.z), P(x, z)], { color: '#80deea', weight: 1, dashArray: '2 8', opacity: 0.35, interactive: false }).addTo(plumes);
+  }
+}
+reg('plumes', `Plume exits (complex to surface, ${D.plumes.length})`, plumes, true);
 
 const dark = L.layerGroup();
 for (const d of D.dark) L.circle(P(d.x, d.z), { radius: d.r, color: '#7e57c2', weight: 1, fillColor: '#000', fillOpacity: 0.45 }).bindPopup(`<b>Dark zone ${d.n}</b><br>radius ${d.r} m. Near-total darkness: bring a light.`).addTo(dark);
@@ -191,16 +201,17 @@ const complexPts = D.complex.map(o => [o.x, o.z]);
 // ---------- progression ----------
 const STAGES = [
   { t: 'Survive the surface', why: 'Your suit runs on oxygen. Everything else waits until you can refill it.', steps: [
-    ['Refill O2 canisters and tanks at an <b>oxygen station</b> (17 on the map). EMSP, transceiver and moonpacks bags act as life support and also refill from canisters.', ['oxygen'], () => ptsOf('oxygen')],
-    ['Find water at <b>water tanks</b> (15). Hydration and nutrient sachets work inside the helmet.', ['water'], () => ptsOf('water')],
+    ['Refill O2 canisters and tanks at an <b>oxygen station</b> (${D.cats.oxygen.pts.length} on the map). EMSP, transceiver and moonpacks bags act as life support and also refill from canisters.', ['oxygen'], () => ptsOf('oxygen')],
+    ['Find water at <b>water tanks</b> (${D.cats.water.pts.length}). Hydration and nutrient sachets work inside the helmet.', ['water'], () => ptsOf('water')],
     ['Stay inside the <b>map boundary</b> (300 to 9700 m on both axes): outside it you take health and shock damage.', ['bound'], () => [[300, 300], [9700, 9700]]],
     ['Bring a light into the <b>dark zones</b> (3), where light is cut to almost nothing.', ['dark'], () => D.dark.map(d => [d.x, d.z])],
-    ['<b>Moonfall</b> meteor showers: first one 40 to 80 min after restart, then every 40 to 80 min, lasting 10 min. Get something solid within 30 m above your head, or take periodic damage, clothing damage and heavy pain.', [], null],
+    ['<b>Moonfall</b> meteor showers: first one 2 to 3¾ h after restart, then every 4 h, lasting 10 min (mod defaults; the server can change them). Get something solid within 30 m above your head, or take periodic damage, clothing damage and heavy pain.', [], null],
   ]},
   { t: 'Gear up', why: 'Loot spawners are fixed props. What they drop is set by the server, which is not in your files.', steps: [
-    ['Weapons spawners (68): clusters at Undercroft, west of Ballast and north of Deep Vein.', ['loot_weapons'], () => ptsOf('loot_weapons')],
-    ['Clothes spawners (41): Ballast, Silent Witness, Antigone.', ['loot_clothes'], () => ptsOf('loot_clothes')],
-    ['Tools, pinchbar and container spawners (33): the big block south of Ballast.', ['loot_tools'], () => ptsOf('loot_tools')],
+    [`Weapons spawners (${D.cats.loot_weapons.pts.length}).`, ['loot_weapons'], () => ptsOf('loot_weapons')],
+    [`Clothes spawners (${D.cats.loot_clothes.pts.length}).`, ['loot_clothes'], () => ptsOf('loot_clothes')],
+    [`Loot crates (${D.cats.crate.pts.length}), new in the 2026-12-09 build.`, ['crate'], () => ptsOf('crate')],
+    [`Tools, pinchbar and container spawners (${D.cats.loot_tools.pts.length}).`, ['loot_tools'], () => ptsOf('loot_tools')],
   ]},
   { t: 'Build an oxygen base (electrolyzer)', why: 'A burning electrolyzer pressurizes a hab: no O2 drain, helmet off, and the medicine and washing actions that only work in a hab.', steps: [
     ['Find <b>Thermal Lining</b> and an <b>Electrode Lattice</b> as loot.', [], null],
@@ -220,17 +231,19 @@ const STAGES = [
     ['The screen reads "ANOMALOUS SIGNATURE" with two numbers. Enter them in the <b>Terminals</b> tab: they are map fractions (x from west, y from north).', [], null],
     ['Go to the wreck: the 9 sites are on the map.', ['sites'], () => D.sites.map(s => [s.x, s.z])],
   ]},
-  { t: 'The storm and the portal gates', why: 'The SDC storm runs 8 min buildup → 2.5 min peak → 4.5 min decline. Only at the peak do the gates teleport you.', warn: 'In this build the storm is switched OFF (MoonSDCSettings.ENABLED = false, "TEST BUILD"): the gates spawn and their rings stay still, but nothing teleports. The underground complex cannot be reached this way until the author turns it back on.', steps: [
-    ['Wait at a <b>portal gate</b> (The Drop, Deep Vein, Blind Fall) as the storm builds. Shock rises but never knocks you out.', ['gates'], () => D.gates.map(g => [g.x, g.z])],
-    ['At the peak, walk into the beam from the <b>front</b> (the gate\'s +z side). Entering from behind is ignored.', [], null],
-    ['You arrive in the underground complex (x 9585 z 841): full darkness, storm switched off.', ['complex'], () => complexPts],
+  { t: 'The dust storm and the portal gates', why: 'One dust storm per restart, at a random moment 2 to 3 h after server start, lasting 15 min (mod defaults; the server can change them). When it reaches a gate the gate spins up for 1 min, then teleports for 2 min.', steps: [
+    ['Wait at a <b>portal gate</b> (The Drop, Deep Vein, Blind Fall) and wait for the dust storm to reach it.', ['gates'], () => D.gates.map(g => [g.x, g.z])],
+    ['While it is active, walk into the beam from the <b>front</b> (the gate\'s +z side). Entering from behind is ignored.', [], null],
+    ['Each gate has its own <b>plume room</b> in the complex, so teams from different gates do not land on each other.', ['complex'], () => D.gates.map(g => [g.tx, g.tz])],
+    ['To get out, walk into your room\'s <b>plume beam</b> (always on): it drops you at one of 5 surface points for that plume.', ['plumes'], () => D.plumes.flatMap(p => p.targets)],
   ]},
-  { t: 'Underground complex (keycards)', why: 'Each card opens only its own level. Unlocked doors stay open for everyone until the next storm starts, which relocks all of them. A restart relocks too. Lockpicks do not fit.', steps: [
+  { t: 'Underground complex (keycards)', why: 'Keycards spawn at fixed spawner props on the surface (shown per level). Each card opens only its own level. Unlocked doors stay open for everyone until the next storm starts, which relocks all of them. A restart relocks too. Lockpicks do not fit.', steps: [
     ['Leave the arrival room with the <b>button</b> on the door (arrival side only).', ['complex'], () => complexPts],
-    ['<span class="sw" style="background:#ffd600"></span><b>Marginis</b> keycard (yellow, L1) → 10 doors.', ['complex'], () => D.complex.filter(o => o.c === 'keycard_door1').map(o => [o.x, o.z])],
-    ['<span class="sw" style="background:#ff1744"></span><b>Crisium</b> keycard (red, L2) → 10 doors.', ['complex'], () => D.complex.filter(o => o.c === 'keycard_door2').map(o => [o.x, o.z])],
-    ['<span class="sw" style="background:#00e676"></span><b>Imbrium</b> keycard (green, L3) → 10 doors.', ['complex'], () => D.complex.filter(o => o.c === 'keycard_door3').map(o => [o.x, o.z])],
-    ['<span class="sw" style="background:#2979ff"></span><b>Vaporum</b> keycard (blue, L4): the card exists, but no level-4 door is placed on the map yet.', [], null],
+    [`<span class="sw" style="background:#ffd600"></span><b>Marginis</b> keycard (yellow, L1): ${D.cats.key1.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door1').length} doors.`, ['complex', 'key1'], () => [...ptsOf('key1'), ...D.complex.filter(o => o.c === 'keycard_door1').map(o => [o.x, o.z])]],
+    [`<span class="sw" style="background:#ff1744"></span><b>Crisium</b> keycard (red, L2): ${D.cats.key2.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door2').length} doors.`, ['complex', 'key2'], () => [...ptsOf('key2'), ...D.complex.filter(o => o.c === 'keycard_door2').map(o => [o.x, o.z])]],
+    [`<span class="sw" style="background:#00e676"></span><b>Imbrium</b> keycard (green, L3): ${D.cats.key3.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door3').length} doors.`, ['complex', 'key3'], () => [...ptsOf('key3'), ...D.complex.filter(o => o.c === 'keycard_door3').map(o => [o.x, o.z])]],
+    [`<span class="sw" style="background:#2979ff"></span><b>Vaporum</b> keycard (blue, L4): ${D.cats.key4.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door4').length} doors.`, ['complex', 'key4'], () => [...ptsOf('key4'), ...D.complex.filter(o => o.c === 'keycard_door4').map(o => [o.x, o.z])]],
+    [`Sealed cell spawners (${D.cats.sealed.pts.length}): purpose not in the client files.`, ['sealed'], () => ptsOf('sealed')],
   ]},
 ];
 const KEY = 'moonQuest.v1';
@@ -298,8 +311,8 @@ let decoded = null;
 })();
 
 // ---------- info ----------
-document.getElementById('info').innerHTML = `<h3>Source</h3><p class="note">Everything here comes from the @Moon client PBOs: moon.wrp (objects, classed objects, elevation), the world config (settlements), CfgMoonCrashSites, CfgMoonDarkZones, MoonPortalSpawner, MoonKeycardDoor, MoonSDCEvent, MoonfallTrigger and the cradle, electrolyzer and hab scripts.</p>
-<h3>Not in the client</h3><p class="note">Loot tables and tiers (what spawners drop), keycard and initiator spawn locations, player spawn points (the green circles are an inference from placed loot and dark zones), and live wreck positions. These belong to the server mission.</p>
+document.getElementById('info').innerHTML = `<h3>Source</h3><p class="note">Everything here comes from the @Moon client PBOs (Workshop 3853328683, build of 2026-12-09): moon.wrp (objects, classed objects, elevation), the world config (settlements), CfgMoonCrashSites, CfgMoonDarkZones, MoonPortalSpawner, MoonKeycardDoor, MoonSDCEvent, MoonfallTrigger and the cradle, electrolyzer and hab scripts.</p>
+<h3>Not in the client</h3><p class="note">Loot tables and tiers (what spawners drop; keycard spawner props are placed on the map, but the server decides what they drop), initiator spawn locations, player spawn points (the green circles are an inference from placed loot and dark zones), and live wreck positions. These belong to the server mission.</p>
 <h3>Controls</h3><p class="note">Coordinates read like the in-game GPS: <b>XXX ZZZ</b> in 100 m cells, first number from the west, second from the north (x = XXX·100, z = 10240 − ZZZ·100). Type a GPS reading in Search to jump to its cell. Click the map for the GPS reading (copied to the clipboard), altitude, terminal fractions and what is nearby. Base layer, hillshade and contours are in the layer control (top right).</p>`;
 
 // ---------- tabs, cursor, click ----------

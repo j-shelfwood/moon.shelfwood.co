@@ -6,6 +6,8 @@
 /moonevents_config.cpp
 /objects.tsv
 /classed.tsv
+# dated snapshots of earlier mod builds, kept for diffs
+/*-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*
 
 # Build intermediates in public/ that the page never loads
 /public/satellite_full.png

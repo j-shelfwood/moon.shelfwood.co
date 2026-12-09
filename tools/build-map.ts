@@ -18,11 +18,24 @@ const light = await Bun.file("cfg/moonlight.pbo_cpp").text();
 const dark = [...light.matchAll(/class (zone_\d+)\s*\{[^}]*?positionX = ([\d.]+);\s*positionZ = ([\d.]+);\s*radius = ([\d.]+);/g)]
   .map((m) => ({ n: m[1], x: +m[2], z: +m[3], r: +m[4] })).filter((d) => d.r > 0);
 const spawner = await Bun.file("unpacked/moonsdc.pbo/scripts/4_World/MoonPortalSpawner.c").text();
-const nums = (block: string) => [...block.matchAll(/-?\d+\.\d+/g)].map((m) => +m[0]);
+const nums = (block: string) => [...block.replace(/\/\/[^\n]*/g, "").matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => +m[0]);
 const gateNums = nums(spawner.match(/GATES =([\s\S]*?)\};/)![1]);
 const targetNums = nums(spawner.match(/TARGETS =([\s\S]*?)\};/)![1]);
+const plumeSrc = await Bun.file("unpacked/moonsdc.pbo/scripts/4_World/MoonPlumeExits.c").text();
+const plumeNums = nums(plumeSrc.match(/PLUMES =([\s\S]*?)\};/)![1]);
+const plumeTargets = nums(plumeSrc.match(/TARGETS =([\s\S]*?)\};/)![1]);
+const plumes = Array.from({ length: plumeNums.length / 15 }, (_, i) => ({
+  n: i + 1, x: plumeNums[i * 15], z: plumeNums[i * 15 + 2],
+  targets: Array.from({ length: plumeTargets.length / 4 }, (_, k) => plumeTargets.slice(k * 4, k * 4 + 4)).filter((r) => r[0] === i).map((r) => [r[1], r[2]]),
+}));
 const gates = [];
-for (let i = 0; i * 6 < gateNums.length; i++) gates.push({ x: gateNums[i * 6], z: gateNums[i * 6 + 2], yaw: gateNums[i * 6 + 3], tx: targetNums[i * 3], tz: targetNums[i * 3 + 2] });
+// TARGETS rows: gate index, x, altitude, z; each gate has its own plume room with several random points, drawn at their mean
+const targets = Array.from({ length: targetNums.length / 4 }, (_, k) => targetNums.slice(k * 4, k * 4 + 4));
+for (let i = 0; i * 6 < gateNums.length; i++) {
+  const pts = targets.filter((t) => t[0] === i);
+  const mean = (j: number) => pts.reduce((a, t) => a + t[j], 0) / pts.length;
+  gates.push({ x: gateNums[i * 6], z: gateNums[i * 6 + 2], yaw: gateNums[i * 6 + 3], tx: mean(1), tz: mean(3), n: pts.length });
+}
 
 const CATS: [string, string, RegExp, boolean][] = [
   ["oxygen", "Oxygen station|#40c4ff", /moon_oxygenstation/, true],
@@ -30,6 +43,12 @@ const CATS: [string, string, RegExp, boolean][] = [
   ["hab", "Pressurizable hab (electrolyzer fire point)|#00e5ff", /hab_online_single\.p3d/, false],
   ["medhab", "Med hab|#ff80ab", /medhab/, false],
   ["terminal", "Crash-locator terminal|#00e676", /land_moon_terminal/, true],
+  ["key1", "Keycard spawner: Marginis (L1)|#ffd600", /moonloot_keycard1/, true],
+  ["key2", "Keycard spawner: Crisium (L2)|#ff1744", /moonloot_keycard2/, true],
+  ["key3", "Keycard spawner: Imbrium (L3)|#00e676", /moonloot_keycard3/, true],
+  ["key4", "Keycard spawner: Vaporum (L4)|#2979ff", /moonloot_keycard4/, true],
+  ["sealed", "Sealed cell spawner|#e0e0e0", /moonloot_sealedcell/, true],
+  ["crate", "Loot crate|#a1887f", /\\crate_loot\.p3d/, false],
   ["loot_weapons", "Loot: weapons|#ff4040", /moonloot_weapons/, false],
   ["loot_clothes", "Loot: clothes|#ff9f40", /moonloot_clothes/, false],
   ["loot_tools", "Loot: tools/pinchbar/containers|#ffd740", /moonloot_(tools|pinchbar|containers|food)/, false],
@@ -71,7 +90,7 @@ const LOOT = ["loot_weapons", "loot_clothes", "loot_tools"];
 const spawnGuess = names.filter((n: any) =>
   LOOT.every((k) => cats[k].pts.every(([x, z]) => Math.hypot(x - n.x, z - n.z) > 600)) &&
   dark.every((d: any) => Math.hypot(d.x - n.x, d.z - n.z) - d.r > 2000)).map((n: any) => n.n);
-const data = { size: SIZE, names, sites, dark, gates, cats, structs, complex, terms, extras, spawnGuess, bounds: { min: 300, max: 9700 } };
+const data = { size: SIZE, names, sites, dark, gates, cats, structs, complex, terms, extras, spawnGuess, plumes, bounds: { min: 300, max: 9700 } };
 const TILES = `bases['Satellite (sharp tiles)'] = L.tileLayer('tiles/{z}/{x}/{y}.jpg', { tileSize: 256, zoomOffset: 6, minNativeZoom: -6, maxNativeZoom: 0, minZoom: -6, maxZoom: 3, bounds: B, noWrap: true });`;
 const html = (await Bun.file(new URL("./map.template.html", import.meta.url).pathname).text())
   .replace("/*__DATA__*/null", JSON.stringify(data)).replace("/*__TILES__*/", extras.tiles ? TILES : "");

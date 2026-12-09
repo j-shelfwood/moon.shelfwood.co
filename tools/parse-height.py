@@ -6,24 +6,24 @@
 #   0x37e4a: LZO1X stream (no length prefix) -> 1024*1024 float32 LE, ends with EOS 11 00 00 at 0x3b18d5
 #   0x3b18d8: u32 texture count (735) + rvmat strings, then model table at 3902212.
 # Grid point (i, j) sits at x = i*cell, z = j*cell; row j=0 is the SOUTH edge (z=0).
-# Usage: uv run --with numpy --with pillow python -I tools/parse-height.py <moon.wrp> <outdir>
+# The stream start moves between builds (2026-12-03: 0x37e4a, 2026-12-09: 0x37f27); pass it as the third argument.
+# Usage: uv run --with numpy --with pillow python -I tools/parse-height.py <moon.wrp> <outdir> [start offset, hex]
 import sys, os, struct, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from paa import lzo1x_decompress
 
-ELEV_OFFSET = 0x37e4a
-ELEV_END = 0x3b18d8
-
 wrp, outdir = sys.argv[1], sys.argv[2]
+ELEV_OFFSET = int(sys.argv[3], 16) if len(sys.argv) > 3 else 0x37e4a
 b = open(wrp, 'rb').read()
 assert b[:4] == b'OPRW' and struct.unpack_from('<I', b, 4)[0] == 32
 lw, lh, gw, gh = struct.unpack_from('<4I', b, 0x11)
 lcell = struct.unpack_from('<f', b, 0x21)[0]
 size = lw * lcell
 cell = size / gw
-assert b[ELEV_END - 3:ELEV_END] == b'\x11\x00\x00', 'LZO EOS not where expected'
-raw = lzo1x_decompress(b[ELEV_OFFSET:ELEV_END], gw * gh * 4)
+raw = lzo1x_decompress(b[ELEV_OFFSET:ELEV_OFFSET + 8 * gw * gh], gw * gh * 4)
+assert len(raw) == gw * gh * 4, 'height stream did not decode to the full grid'
+ELEV_END = b.find(b'\x11\x00\x00', ELEV_OFFSET + 3_000_000) + 3
 h = np.frombuffer(raw, '<f4').reshape(gh, gw)  # row 0 = south
 h.astype('<f4').tofile(os.path.join(outdir, 'height.f32'))
 meta = dict(w=gw, h=gh, cellSize=cell, size=size, min=float(h.min()), max=float(h.max()),
