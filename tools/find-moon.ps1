@@ -1,0 +1,3 @@
+$roots = @("C:\Program Files (x86)\Steam\steamapps\common\DayZ", "C:\Program Files (x86)\Steam\steamapps\common\DayZServer", "C:\Program Files (x86)\Steam\steamapps\workshop\content\221100", "$env:USERPROFILE\Downloads", "$env:USERPROFILE\Documents", "$env:LOCALAPPDATA\DayZ")
+foreach ($d in $roots) { if (Test-Path $d) { Get-ChildItem $d -Recurse -Depth 4 -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'moon|cfgplayerspawn|battlesquatch' -and $_.FullName -notmatch '@Moon\\addons' } | Select-Object -First 40 -ExpandProperty FullName } }
+Get-ChildItem "$env:LOCALAPPDATA\DayZ" -Filter *.RPT | Sort LastWriteTime -Desc | Select -First 3 | % { $_.FullName; (Get-Content $_.FullName -TotalCount 4) -join " | " }

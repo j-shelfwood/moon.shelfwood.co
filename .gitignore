@@ -1,0 +1,26 @@
+# The @Moon client files and everything extracted from them stay local: the repo holds the tools and the built site.
+/raw/
+/unpacked/
+/cfg/
+/world_config.cpp
+/moonevents_config.cpp
+/objects.tsv
+/classed.tsv
+
+# Build intermediates in public/ that the page never loads
+/public/satellite_full.png
+/public/satellite.png
+/public/satellite_1k.png
+/public/height.f32
+/public/height.json
+/public/contours.json
+/public/ana_3dmap.png
+/public/map_ana_co.png
+/public/map_ana_side_co.png
+/public/compare_sat_hillshade.png
+/public/tile_010_010.png
+/public/tiles/test.html
+/public/tiles/README.txt
+
+__pycache__/
+.DS_Store

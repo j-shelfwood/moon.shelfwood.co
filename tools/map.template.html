@@ -1,0 +1,310 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Moon (@Moon) map + progression</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="contours.js" onerror="window.CONTOURS=null"></script>
+<script src="height.js" onerror="window.HEIGHT=null"></script>
+<style>
+:root{--bg:#14161a;--fg:#e8e8e8;--mut:#9aa0a6;--acc:#ffd54f;--line:#2a2e35}
+html,body{height:100%;margin:0;background:#111;color:var(--fg);font:13px system-ui}
+#wrap{display:flex;height:100%}
+#side{width:380px;min-width:380px;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column}
+#map{flex:1}
+#tabs{display:flex;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;background:none;border:0;color:var(--mut);padding:10px 4px;font:600 12px system-ui;cursor:pointer;border-bottom:2px solid transparent}
+#tabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
+.pane{display:none;overflow:auto;padding:10px 12px;flex:1}
+.pane.on{display:block}
+h3{margin:14px 0 6px;font-size:13px;color:var(--acc);display:flex;align-items:center;gap:6px}
+h3 .n{background:var(--acc);color:#000;border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+.stage{border:1px solid var(--line);border-radius:6px;padding:4px 10px 8px;margin-bottom:10px}
+.stage.done{opacity:.55}
+.stage p.why{color:var(--mut);margin:2px 0 6px;font-size:12px}
+.step{display:flex;gap:6px;align-items:flex-start;padding:3px 0}
+.step input{margin-top:2px}
+.step .t{flex:1;line-height:1.35}
+.step button,.btn{background:#263238;color:#cfd8dc;border:1px solid #37474f;border-radius:4px;font-size:11px;padding:2px 6px;cursor:pointer;white-space:nowrap}
+.step button:hover,.btn:hover{background:#37474f}
+.warn{background:#3e2723;border:1px solid #6d4c41;color:#ffccbc;padding:6px 8px;border-radius:5px;margin:6px 0;font-size:12px}
+.note{color:var(--mut);font-size:12px}
+#bar{height:6px;background:#263238;border-radius:3px;overflow:hidden;margin:4px 0 8px}#bar>div{height:100%;background:var(--acc);width:0}
+.lbl{color:#fff;font:600 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+.site{color:#ffeb3b;font:700 11px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+.glbl{color:#fff9;font:600 11px ui-monospace;text-shadow:0 0 3px #000;white-space:nowrap}
+.spawn{color:#69f0ae;font:600 11px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+.gate{color:#e040fb;font:700 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+#xy{position:absolute;bottom:8px;left:392px;z-index:1000;background:#000b;color:#fff;font:12px ui-monospace;padding:3px 6px;border-radius:3px}
+input[type=text],input[type=number]{background:#0d0f12;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 7px;font:13px ui-monospace}
+.res{padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer}.res:hover{background:#1e2228}
+table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:2px 4px;border-bottom:1px solid var(--line)}
+.sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;border:1px solid #000}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.thumbs img{width:100%;border-radius:3px;cursor:pointer;border:1px solid var(--line)}
+.leaflet-control-layers{font:12px system-ui;max-height:70vh;overflow:auto}
+.leaflet-popup-content{font:12px system-ui}
+.leaflet-container img.leaflet-tile{mix-blend-mode:normal}
+</style></head><body>
+<div id="wrap">
+<div id="side">
+  <div id="tabs"><button data-p="quest" class="on">Progression</button><button data-p="search">Search</button><button data-p="term">Terminals</button><button data-p="info">Info</button></div>
+  <div id="quest" class="pane on"></div>
+  <div id="search" class="pane"><input id="q" type="text" placeholder="Settlement, GPS (027 056) or metres (4733 6695)" style="width:100%;box-sizing:border-box"><div id="qr"></div></div>
+  <div id="term" class="pane"></div>
+  <div id="info" class="pane"></div>
+</div>
+<div id="map"></div>
+</div>
+<div id="xy"></div>
+<script>
+const D = /*__DATA__*/null;
+const S = D.size;
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: -6, maxZoom: 3, zoomSnap: 0.25, preferCanvas: true });
+const P = (x, z) => [z, x];
+const B = [[0, 0], [S, S]];
+const R = L.canvas({ padding: 0.5 });
+const layers = {}; // key -> layerGroup
+const overlays = {};
+function reg(key, label, g, on) { layers[key] = g; overlays[label] = g; if (on) g.addTo(map); }
+
+// ---------- base layers ----------
+const bases = {};
+map.createPane('under'); map.getPane('under').style.zIndex = 150;
+const satUnder = L.imageOverlay('satellite.jpg', B, { pane: 'under' });
+bases['Satellite'] = L.layerGroup([satUnder]);
+/*__TILES__*/
+if (bases['Satellite (sharp tiles)']) bases['Satellite (sharp tiles)'] = L.layerGroup([L.imageOverlay('satellite.jpg', B, { pane: 'under' }), bases['Satellite (sharp tiles)']]);
+(bases['Satellite (sharp tiles)'] || bases['Satellite']).addTo(map);
+if (D.extras.hillshade) reg('hill', 'Hillshade', L.imageOverlay('hillshade.png', B, { opacity: 0.55 }), false);
+if (window.CONTOURS) {
+  const g = L.layerGroup();
+  for (const [el, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { renderer: R, color: major ? '#ffcc80' : '#ffe0b2', weight: major ? 1.1 : 0.5, opacity: major ? 0.8 : 0.45, interactive: false }).addTo(g);
+  reg('contours', 'Contours', g, false);
+}
+map.fitBounds([[3000, 300], [9500, 6500]]);
+
+// ---------- static overlays ----------
+const towns = L.layerGroup();
+for (const n of D.names) {
+  L.circleMarker(P(n.x, n.z), { radius: 4, color: '#fff', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindPopup(() => nearbyHtml(n.n, n.x, n.z)).addTo(towns);
+  L.marker(P(n.x, n.z), { icon: L.divIcon({ className: 'lbl', html: n.n, iconAnchor: [-6, 7] }), interactive: false }).addTo(towns);
+}
+reg('towns', `Settlements (${D.names.length})`, towns, true);
+
+const sites = L.layerGroup();
+for (const s of D.sites) {
+  L.circle(P(s.x, s.z), { radius: 75, color: '#ffeb3b', weight: 2, fill: false }).addTo(sites);
+  L.marker(P(s.x, s.z), { icon: L.divIcon({ className: 'site', html: '✈ ' + s.n, iconAnchor: [-8, 6] }) })
+    .bindPopup(`<b>Crash site ${s.n}</b><br>${pos(s.x, s.z)}<br>Terminal reads <b>${s.fx.toFixed(2)} ${s.fy.toFixed(2)}</b><br><img src="${s.img}" style="width:180px;margin-top:4px">`).addTo(sites);
+}
+reg('sites', `Lander crash sites (${D.sites.length})`, sites, true);
+
+const gates = L.layerGroup();
+for (const [i, g] of D.gates.entries()) {
+  L.circleMarker(P(g.x, g.z), { radius: 9, color: '#e040fb', weight: 3, fillColor: '#4a148c', fillOpacity: 0.8 })
+    .bindPopup(`<b>Portal gate ${i + 1}</b><br>${pos(g.x, g.z)}, yaw ${g.yaw}°<br>Active only at the storm peak (2.5 min). Walk into the beam from the front.<br>Sends you to the underground complex (${gps(g.tx, g.tz)}).`).addTo(gates);
+  L.marker(P(g.x, g.z), { icon: L.divIcon({ className: 'gate', html: '◎ Gate ' + (i + 1), iconAnchor: [20, -12] }), interactive: false }).addTo(gates);
+  L.polyline([P(g.x, g.z), P(g.tx, g.tz)], { color: '#e040fb', weight: 1, dashArray: '6 8', opacity: 0.6, interactive: false }).addTo(gates);
+}
+reg('gates', `Portal gates (${D.gates.length})`, gates, true);
+
+const dark = L.layerGroup();
+for (const d of D.dark) L.circle(P(d.x, d.z), { radius: d.r, color: '#7e57c2', weight: 1, fillColor: '#000', fillOpacity: 0.45 }).bindPopup(`<b>Dark zone ${d.n}</b><br>radius ${d.r} m. Near-total darkness: bring a light.`).addTo(dark);
+reg('dark', `Dark zones (${D.dark.length})`, dark, true);
+
+const spawns = L.layerGroup();
+for (const n of D.names.filter(n => D.spawnGuess.includes(n.n))) {
+  L.circle(P(n.x, n.z), { radius: 350, color: '#69f0ae', weight: 2, dashArray: '6 4', fillOpacity: 0.08 })
+    .bindPopup(`<b>Inferred spawn area: ${n.n}</b><br>${pos(n.x, n.z)}<br>No placed loot spawners within 600 m and more than 2 km from every dark zone. A guess from client data: real spawn points live in the server's cfgplayerspawnpoints.xml.`).addTo(spawns);
+}
+reg('spawns', `<span class="sw" style="background:#69f0ae"></span>Inferred spawn areas (${D.spawnGuess.length}, guess)`, spawns, true);
+
+const bound = L.rectangle([[D.bounds.min, D.bounds.min], [D.bounds.max, D.bounds.max]], { color: '#ff5252', weight: 1, dashArray: '4 6', fill: false, interactive: false });
+reg('bound', 'Map boundary (damage outside 300 to 9700 m)', L.layerGroup([bound]), true);
+
+const LVL = { keycard_door1: ['#ffd600', 'Marginis (L1, yellow)'], keycard_door2: ['#ff1744', 'Crisium (L2, red)'], keycard_door3: ['#00e676', 'Imbrium (L3, green)'], keycard_door4: ['#2979ff', 'Vaporum (L4, blue)'], button_door: ['#ffffff', 'Arrival-room button door'] };
+const cx = L.layerGroup();
+for (const o of D.complex) {
+  if (/^seg\d+$|mc_chunkel/.test(o.c)) { L.circleMarker(P(o.x, o.z), { radius: 6, color: '#cfd8dc', weight: 1, fillColor: '#546e7a', fillOpacity: 0.8 }).bindTooltip(`${o.c} (alt ${o.y})`).addTo(cx); continue; }
+  const [col, lab] = LVL[o.c] || ['#fff', o.c];
+  L.circleMarker(P(o.x, o.z), { radius: 5, color: '#000', weight: 1, fillColor: col, fillOpacity: 1 }).bindTooltip(`${lab}<br>${gps(o.x, o.z)} · alt ${o.y}`).addTo(cx);
+}
+reg('complex', 'Underground complex (doors by keycard level)', cx, true);
+
+const st = L.layerGroup();
+for (const [x, z] of D.structs) L.circleMarker(P(x, z), { renderer: R, radius: 1, stroke: false, fillColor: '#ddd', fillOpacity: 0.55, interactive: false }).addTo(st);
+reg('structs', `All structures (${D.structs.length})`, st, false);
+
+for (const [k, c] of Object.entries(D.cats)) {
+  const g = L.layerGroup();
+  for (const [x, z, m] of c.pts) {
+    let extra = '';
+    if (k === 'terminal') { const t = D.terms.find(t => t.x === x && t.z === z); extra = `<br>Listed sites in range (1500 m): ${t && t.sites.length ? t.sites.join(', ') : 'none'}`; }
+    L.circleMarker(P(x, z), { renderer: R, radius: 4.5, color: '#000', weight: 1, fillColor: c.color, fillOpacity: 0.95 }).bindPopup(`<b>${c.label}</b><br>${m}<br>${pos(x, z)}${extra}`).addTo(g);
+  }
+  reg(k, `<span class="sw" style="background:${c.color}"></span>${c.label} (${c.pts.length})`, g, c.on);
+}
+const grid = L.layerGroup(), fine = L.layerGroup();
+const gl = (t, x, z, a) => L.marker(P(x, z), { icon: L.divIcon({ className: 'glbl', html: t, iconAnchor: a }), interactive: false }).addTo(grid);
+for (let i = 0; i <= S; i += 100) {
+  const km = i % 1000 === 0, g = km ? grid : fine, o = { color: '#fff', weight: km ? 0.7 : 0.4, opacity: km ? 0.3 : 0.12, interactive: false };
+  L.polyline([P(i, 0), P(i, S)], o).addTo(g);
+  L.polyline([P(0, S - i), P(S, S - i)], o).addTo(g);
+  if (km && i < S) { const d = String(i / 100).padStart(3, '0'); gl(d, i + 500, S, [10, -4]); gl(d, i + 500, 0, [10, 16]); gl(d, 0, S - i - 500, [34, 6]); gl(d, S, S - i - 500, [-6, 6]); }
+}
+reg('grid', 'GPS grid (1 km, 100 m when zoomed in)', grid, true);
+const syncFine = () => { const want = map.hasLayer(grid) && map.getZoom() >= -1; if (want !== map.hasLayer(fine)) want ? fine.addTo(map) : map.removeLayer(fine); };
+map.on('zoomend overlayadd overlayremove', syncFine); syncFine();
+L.control.layers(bases, overlays, { collapsed: true }).addTo(map);
+
+// ---------- helpers ----------
+function heightAt(x, z) {
+  const H = window.HEIGHT; if (!H) return null;
+  const c = Math.floor(x / S * H.w), r = H.rowOrder === 'north' ? Math.floor((S - z) / S * H.h) : Math.floor(z / S * H.h);
+  if (c < 0 || r < 0 || c >= H.w || r >= H.h || !H.data) return null;
+  return H.min + H.data[r * H.w + c] * H.step;
+}
+function frac(x, z) { return `${(x / S).toFixed(2)} ${((S - z) / S).toFixed(2)}`; }
+/** In-game GPS reading: CfgWorlds Grid Zoom1 stepX 100, three digits, second number counted from the north. */
+function gps(x, z) { const p = n => String(Math.min(999, Math.max(0, Math.floor(n / 100)))).padStart(3, "0"); return `GPS ${p(x)} ${p(S - z)}`; }
+/** Centre of the 100 m cell a GPS reading names. */
+function fromGps(gx, gz) { return [gx * 100 + 50, S - gz * 100 - 50]; }
+/** Position line used in every popup: GPS first, metres after. */
+function pos(x, z) { return `<b>${gps(x, z)}</b> <span class="note">(x ${Math.round(x)} z ${Math.round(z)})</span>`; }
+function nearbyHtml(title, x, z, rad = 300) {
+  let h = `<b>${title}</b><br>${pos(x, z)}${heightAt(x, z) != null ? `, alt ${heightAt(x, z).toFixed(0)} m` : ''}<table class="k" style="margin-top:4px">`;
+  for (const [k, c] of Object.entries(D.cats)) {
+    const n = c.pts.filter(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 <= rad * rad).length;
+    if (n) h += `<tr><td><span class="sw" style="background:${c.color}"></span>${c.label}</td><td>${n}</td></tr>`;
+  }
+  const near = (arr) => arr.map(o => [o, Math.hypot(o.x - x, o.z - z)]).sort((a, b) => a[1] - b[1])[0];
+  for (const [k, lab] of [['oxygen', 'Nearest oxygen'], ['water', 'Nearest water'], ['hab', 'Nearest hab']]) {
+    const n = near(D.cats[k].pts.map(([px, pz]) => ({ x: px, z: pz }))); if (n) h += `<tr><td>${lab}</td><td>${Math.round(n[1])} m</td></tr>`;
+  }
+  return h + `</table><span class="note">within ${rad} m</span>`;
+}
+function show(keys, pts) {
+  for (const k of keys) if (layers[k] && !map.hasLayer(layers[k])) layers[k].addTo(map);
+  if (pts && pts.length) map.flyToBounds(L.latLngBounds(pts.map(([x, z]) => P(x, z))).pad(0.15), { duration: 0.6, maxZoom: 1 });
+}
+const ptsOf = (k) => (D.cats[k] ? D.cats[k].pts.map(([x, z]) => [x, z]) : []);
+const complexPts = D.complex.map(o => [o.x, o.z]);
+
+// ---------- progression ----------
+const STAGES = [
+  { t: 'Survive the surface', why: 'Your suit runs on oxygen. Everything else waits until you can refill it.', steps: [
+    ['Refill O2 canisters and tanks at an <b>oxygen station</b> (17 on the map). EMSP, transceiver and moonpacks bags act as life support and also refill from canisters.', ['oxygen'], () => ptsOf('oxygen')],
+    ['Find water at <b>water tanks</b> (15). Hydration and nutrient sachets work inside the helmet.', ['water'], () => ptsOf('water')],
+    ['Stay inside the <b>map boundary</b> (300 to 9700 m on both axes): outside it you take health and shock damage.', ['bound'], () => [[300, 300], [9700, 9700]]],
+    ['Bring a light into the <b>dark zones</b> (3), where light is cut to almost nothing.', ['dark'], () => D.dark.map(d => [d.x, d.z])],
+    ['<b>Moonfall</b> meteor showers: first one 40 to 80 min after restart, then every 40 to 80 min, lasting 10 min. Get something solid within 30 m above your head, or take periodic damage, clothing damage and heavy pain.', [], null],
+  ]},
+  { t: 'Gear up', why: 'Loot spawners are fixed props. What they drop is set by the server, which is not in your files.', steps: [
+    ['Weapons spawners (68): clusters at Undercroft, west of Ballast and north of Deep Vein.', ['loot_weapons'], () => ptsOf('loot_weapons')],
+    ['Clothes spawners (41): Ballast, Silent Witness, Antigone.', ['loot_clothes'], () => ptsOf('loot_clothes')],
+    ['Tools, pinchbar and container spawners (33): the big block south of Ballast.', ['loot_tools'], () => ptsOf('loot_tools')],
+  ]},
+  { t: 'Build an oxygen base (electrolyzer)', why: 'A burning electrolyzer pressurizes a hab: no O2 drain, helmet off, and the medicine and washing actions that only work in a hab.', steps: [
+    ['Find <b>Thermal Lining</b> and an <b>Electrode Lattice</b> as loot.', [], null],
+    ['Combine them into an <b>Electrolysis Cradle</b> ("Assemble Electrolysis Cradle").', [], null],
+    ['Dig <b>Consolidated Regolith</b> with a digging tool (Field Shovel etc.): "Collect regolith" only works on <i>moon_regolith</i> ground, not rock or dirt.', [], null],
+    ['Go to a <b>pressurizable hab</b> (hab_online_single, 26). With the cradle in your hands, aim at the fire point → "Place object". That creates the Molten Regolith Electrolyzer.', ['hab'], () => ptsOf('hab')],
+    ['Put regolith in the "Chamber" slot. Light it with a <b>Plasma Spark Initiator</b> (only works on electrolyzers) or a <b>Blowtorch</b>.', [], null],
+    ['Close the outer doors and open an inner door: the airlock charges and the hab is breathable. Pills, saline, blood, splints, sewing, disinfecting and washing now work in there.', [], null],
+  ]},
+  { t: 'Grow food', why: 'Plant beds and cultivation modules need a burning electrolyzer within 15 m.', steps: [
+    ['Place plant beds or cultivation modules in your powered hab, or near the 4 greenhouses.', ['greenhouse', 'hab'], () => ptsOf('greenhouse')],
+    ['Plant seed capsules: tomato, pepper, pumpkin, zucchini, cannabis.', [], null],
+    ['A food processor with a 9V battery turns food into parenteral, hydration and nutrient-gel packs.', [], null],
+  ]},
+  { t: 'Track the lander crashes', why: 'Lander wrecks (USSR, USSR crashed, NASA) spawn as events at 9 fixed sites. Terminals tell you which one is live.', steps: [
+    ['Visit a <b>crash-locator terminal</b> (7). It shows the nearest live wreck within 1500 m of the terminal.', ['terminal'], () => ptsOf('terminal')],
+    ['The screen reads "ANOMALOUS SIGNATURE" with two numbers. Enter them in the <b>Terminals</b> tab: they are map fractions (x from west, y from north).', [], null],
+    ['Go to the wreck: the 9 sites are on the map.', ['sites'], () => D.sites.map(s => [s.x, s.z])],
+  ]},
+  { t: 'The storm and the portal gates', why: 'The SDC storm runs 8 min buildup → 2.5 min peak → 4.5 min decline. Only at the peak do the gates teleport you.', warn: 'In this build the storm is switched OFF (MoonSDCSettings.ENABLED = false, "TEST BUILD"): the gates spawn and their rings stay still, but nothing teleports. The underground complex cannot be reached this way until the author turns it back on.', steps: [
+    ['Wait at a <b>portal gate</b> (The Drop, Deep Vein, Blind Fall) as the storm builds. Shock rises but never knocks you out.', ['gates'], () => D.gates.map(g => [g.x, g.z])],
+    ['At the peak, walk into the beam from the <b>front</b> (the gate\'s +z side). Entering from behind is ignored.', [], null],
+    ['You arrive in the underground complex (x 9585 z 841): full darkness, storm switched off.', ['complex'], () => complexPts],
+  ]},
+  { t: 'Underground complex (keycards)', why: 'Each card opens only its own level. Unlocked doors stay open for everyone until the next storm starts, which relocks all of them. A restart relocks too. Lockpicks do not fit.', steps: [
+    ['Leave the arrival room with the <b>button</b> on the door (arrival side only).', ['complex'], () => complexPts],
+    ['<span class="sw" style="background:#ffd600"></span><b>Marginis</b> keycard (yellow, L1) → 10 doors.', ['complex'], () => D.complex.filter(o => o.c === 'keycard_door1').map(o => [o.x, o.z])],
+    ['<span class="sw" style="background:#ff1744"></span><b>Crisium</b> keycard (red, L2) → 10 doors.', ['complex'], () => D.complex.filter(o => o.c === 'keycard_door2').map(o => [o.x, o.z])],
+    ['<span class="sw" style="background:#00e676"></span><b>Imbrium</b> keycard (green, L3) → 10 doors.', ['complex'], () => D.complex.filter(o => o.c === 'keycard_door3').map(o => [o.x, o.z])],
+    ['<span class="sw" style="background:#2979ff"></span><b>Vaporum</b> keycard (blue, L4): the card exists, but no level-4 door is placed on the map yet.', [], null],
+  ]},
+];
+const KEY = 'moonQuest.v1';
+const done = JSON.parse(localStorage.getItem(KEY) || '{}');
+function renderQuest() {
+  const total = STAGES.reduce((a, s) => a + s.steps.length, 0), n = Object.values(done).filter(Boolean).length;
+  let h = `<div class="note">Progression as the mod's scripts imply it (inferred order; nothing in the mod enforces it). Ticks are saved in this browser.</div><div id="bar"><div style="width:${(n / total * 100).toFixed(0)}%"></div></div><div class="note">${n} / ${total} steps <button class="btn" id="reset">reset</button></div>`;
+  STAGES.forEach((s, si) => {
+    const all = s.steps.every((_, i) => done[`${si}.${i}`]);
+    h += `<div class="stage ${all ? 'done' : ''}"><h3><span class="n">${si + 1}</span>${s.t}</h3><p class="why">${s.why}</p>${s.warn ? `<div class="warn">${s.warn}</div>` : ''}`;
+    s.steps.forEach(([txt, keys, pts], i) => {
+      const id = `${si}.${i}`;
+      h += `<div class="step"><input type="checkbox" data-id="${id}" ${done[id] ? 'checked' : ''}><span class="t">${txt}</span>${pts || keys.length ? `<button data-s="${si}" data-i="${i}">show</button>` : ''}</div>`;
+    });
+    h += `</div>`;
+  });
+  h += `<div class="stage"><h3>Player spawn points</h3><p class="why">Not in the client files: spawns come from the server mission's cfgplayerspawnpoints.xml, and @Moon ships no mission. They can only be mapped from a server's mission files or from logged spawn positions.</p></div>`;
+  const el = document.getElementById('quest'); el.innerHTML = h;
+  el.querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => { done[cb.dataset.id] = cb.checked; localStorage.setItem(KEY, JSON.stringify(done)); renderQuest(); });
+  el.querySelectorAll('button[data-s]').forEach(b => b.onclick = () => { const [, keys, pts] = STAGES[+b.dataset.s].steps[+b.dataset.i]; show(keys, pts ? pts() : null); });
+  document.getElementById('reset').onclick = () => { for (const k in done) delete done[k]; localStorage.removeItem(KEY); renderQuest(); };
+}
+renderQuest();
+
+// ---------- search ----------
+const q = document.getElementById('q'), qr = document.getElementById('qr');
+function runSearch() {
+  const v = q.value.trim(); let h = '';
+  const g = v.match(/^(\d{3})[\s,]+(\d{3})$/), m = v.match(/^(\d+(?:\.\d+)?)[\s,]+(\d+(?:\.\d+)?)$/);
+  if (g) { const [x, z] = fromGps(+g[1], +g[2]); h += `<div class="res" data-x="${x}" data-z="${z}" data-n="GPS ${g[1]} ${g[2]}" data-gps="1">Go to <b>GPS ${g[1]} ${g[2]}</b></div>`; }
+  if (m) { h += `<div class="res" data-x="${m[1]}" data-z="${m[2]}">Go to x ${m[1]} z ${m[2]} (metres)</div>`; }
+  const items = [...D.names.map(n => ({ n: n.n, x: n.x, z: n.z, k: 'settlement' })), ...D.sites.map(s => ({ n: s.n, x: s.x, z: s.z, k: 'crash site' })), ...D.gates.map((g, i) => ({ n: 'Gate ' + (i + 1), x: g.x, z: g.z, k: 'portal gate' }))];
+  for (const it of items.filter(it => !v || it.n.toLowerCase().includes(v.toLowerCase())).sort((a, b) => a.n.localeCompare(b.n)))
+    h += `<div class="res" data-x="${it.x}" data-z="${it.z}" data-n="${it.n}"><b>${it.n}</b> <span class="note">${it.k} · ${gps(it.x, it.z)}</span></div>`;
+  qr.innerHTML = h;
+  let gpsBox;
+  qr.querySelectorAll('.res').forEach(r => r.onclick = () => { const x = +r.dataset.x, z = +r.dataset.z;
+    if (gpsBox) map.removeLayer(gpsBox);
+    if (r.dataset.gps) gpsBox = L.rectangle([P(x - 50, z - 50), P(x + 50, z + 50)], { color: '#ffeb3b', weight: 2, fillOpacity: 0.2, interactive: false }).addTo(map);
+    map.flyTo(P(x, z), 1, { duration: 0.6 }); L.popup().setLatLng(P(x, z)).setContent(nearbyHtml(r.dataset.n || `x ${x} z ${z}`, x, z)).openOn(map); });
+}
+q.oninput = runSearch; runSearch();
+
+// ---------- terminals ----------
+let decoded = null;
+(function () {
+  let h = `<p class="note">A terminal shows <b>ANOMALOUS SIGNATURE</b> with two numbers when a lander wreck is live within 1500 m of it. They are map fractions: <code>x = a·10240</code>, <code>z = (1 − b)·10240</code>. Checked against the 9 site screens (they agree within 0.01).</p>
+  <div style="display:flex;gap:6px;align-items:center"><input id="fa" type="number" step="0.01" placeholder="0.27" style="width:80px"><input id="fb" type="number" step="0.01" placeholder="0.66" style="width:80px"><button class="btn" id="dec">plot</button></div><div id="decr" class="note" style="margin:6px 0 10px"></div>
+  <h3>Site screens</h3><div class="thumbs">`;
+  for (const s of D.sites) h += `<div><img src="${s.img}" data-x="${s.x}" data-z="${s.z}" title="${s.n}"><div class="note">${s.n}: ${s.fx.toFixed(2)} ${s.fy.toFixed(2)}</div></div>`;
+  h += `</div><h3>Terminals</h3><table class="k">`;
+  D.terms.forEach((t, i) => h += `<tr class="res" data-x="${t.x}" data-z="${t.z}"><td>T${i + 1} · ${t.x} ${t.z}</td><td>${t.sites.length ? t.sites.join(', ') : '<span class="note">no listed site in range</span>'}</td></tr>`);
+  h += `</table><p class="note">"Unlisted" screen: a wreck is in range but more than 75 m from every listed site. "Not found": nothing within 1500 m.</p>`;
+  const el = document.getElementById('term'); el.innerHTML = h;
+  el.querySelectorAll('img,[data-x]').forEach(r => r.onclick = () => map.flyTo(P(+r.dataset.x, +r.dataset.z), 0.5, { duration: 0.6 }));
+  document.getElementById('dec').onclick = () => {
+    const a = +document.getElementById('fa').value, b = +document.getElementById('fb').value;
+    const x = a * S, z = (1 - b) * S;
+    if (decoded) map.removeLayer(decoded);
+    decoded = L.layerGroup([L.circle(P(x, z), { radius: 0.01 * S, color: '#ff6e40', weight: 2, fillOpacity: 0.1 }), L.circleMarker(P(x, z), { radius: 5, color: '#ff6e40', fillOpacity: 1 })]).addTo(map);
+    const best = D.sites.map(s => [s, Math.hypot(s.x - x, s.z - z)]).sort((p, q) => p[1] - q[1])[0];
+    document.getElementById('decr').innerHTML = `x ${x.toFixed(0)} z ${z.toFixed(0)} (±${(0.005 * S).toFixed(0)} m from rounding) · nearest listed site <b>${best[0].n}</b> at ${best[1].toFixed(0)} m`;
+    map.flyTo(P(x, z), 0, { duration: 0.6 });
+  };
+})();
+
+// ---------- info ----------
+document.getElementById('info').innerHTML = `<h3>Source</h3><p class="note">Everything here comes from the @Moon client PBOs: moon.wrp (objects, classed objects, elevation), the world config (settlements), CfgMoonCrashSites, CfgMoonDarkZones, MoonPortalSpawner, MoonKeycardDoor, MoonSDCEvent, MoonfallTrigger and the cradle, electrolyzer and hab scripts.</p>
+<h3>Not in the client</h3><p class="note">Loot tables and tiers (what spawners drop), keycard and initiator spawn locations, player spawn points (the green circles are an inference from placed loot and dark zones), and live wreck positions. These belong to the server mission.</p>
+<h3>Controls</h3><p class="note">Coordinates read like the in-game GPS: <b>XXX ZZZ</b> in 100 m cells, first number from the west, second from the north (x = XXX·100, z = 10240 − ZZZ·100). Type a GPS reading in Search to jump to its cell. Click the map for the GPS reading (copied to the clipboard), altitude, terminal fractions and what is nearby. Base layer, hillshade and contours are in the layer control (top right).</p>`;
+
+// ---------- tabs, cursor, click ----------
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button,.pane').forEach(e => e.classList.remove('on')); b.classList.add('on'); document.getElementById(b.dataset.p).classList.add('on'); });
+const xy = document.getElementById('xy');
+map.on('mousemove', e => { const x = e.latlng.lng, z = e.latlng.lat, h = heightAt(x, z); xy.textContent = `${gps(x, z)}  ·  x ${x.toFixed(0)}  z ${z.toFixed(0)}${h != null ? `  alt ${h.toFixed(0)} m` : ''}  ·  terminal ${frac(x, z)}`; });
+map.on('click', e => { const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(`${gps(x, z)} · terminal ${frac(x, z)}`, x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
+</script></body></html>
