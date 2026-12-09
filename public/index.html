@@ -4,6 +4,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="contours.js" onerror="window.CONTOURS=null"></script>
 <script src="height.js" onerror="window.HEIGHT=null"></script>
+<script src="buildings.js" onerror="window.BUILDINGS=null"></script>
 <style>
 :root{--bg:#14161a;--fg:#e8e8e8;--mut:#9aa0a6;--acc:#ffd54f;--line:#2a2e35}
 html,body{height:100%;margin:0;background:#111;color:var(--fg);font:13px system-ui}
@@ -80,6 +81,20 @@ if (window.CONTOURS) {
   reg('contours', 'Contours', g, false);
 }
 map.fitBounds([[3000, 300], [9500, 6500]]);
+
+// ---------- buildings: rotated model footprints from moon.wrp (tools/build-buildings.ts) ----------
+if (window.BUILDINGS) {
+  const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup();
+  for (let i = 0; i < f.length; i += 9) {
+    const [name, kind] = models[f[i]].split('|'), pts = [];
+    for (let k = 1; k < 9; k += 2) pts.push(P(f[i + k] / 10, f[i + k + 1] / 10));
+    const big = kind === '1';
+    L.polygon(pts, { renderer: R, color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: big ? '#ffca28' : '#cfd8dc', fillOpacity: big ? 0.35 : 0.3 })
+      .bindTooltip(name, { sticky: true }).addTo(big ? enter : props);
+  }
+  reg('buildings', `<span class="sw" style="background:#ffca28"></span>Buildings (enterable, ${enter.getLayers().length})`, enter, true);
+  reg('props', `<span class="sw" style="background:#90a4ae"></span>Structures and props (${props.getLayers().length})`, props, true);
+}
 
 // ---------- static overlays ----------
 const towns = L.layerGroup();
@@ -201,8 +216,8 @@ const complexPts = D.complex.map(o => [o.x, o.z]);
 // ---------- progression ----------
 const STAGES = [
   { t: 'Survive the surface', why: 'Your suit runs on oxygen. Everything else waits until you can refill it.', steps: [
-    ['Refill O2 canisters and tanks at an <b>oxygen station</b> (${D.cats.oxygen.pts.length} on the map). EMSP, transceiver and moonpacks bags act as life support and also refill from canisters.', ['oxygen'], () => ptsOf('oxygen')],
-    ['Find water at <b>water tanks</b> (${D.cats.water.pts.length}). Hydration and nutrient sachets work inside the helmet.', ['water'], () => ptsOf('water')],
+    [`Refill O2 canisters and tanks at an <b>oxygen station</b> (${D.cats.oxygen.pts.length} on the map). EMSP, transceiver and moonpacks bags act as life support and also refill from canisters.`, ['oxygen'], () => ptsOf('oxygen')],
+    [`Find water at <b>water tanks</b> (${D.cats.water.pts.length}). Hydration and nutrient sachets work inside the helmet.`, ['water'], () => ptsOf('water')],
     ['Stay inside the <b>map boundary</b> (300 to 9700 m on both axes): outside it you take health and shock damage.', ['bound'], () => [[300, 300], [9700, 9700]]],
     ['Bring a light into the <b>dark zones</b> (3), where light is cut to almost nothing.', ['dark'], () => D.dark.map(d => [d.x, d.z])],
     ['<b>Moonfall</b> meteor showers: first one 2 to 3¾ h after restart, then every 4 h, lasting 10 min (mod defaults; the server can change them). Get something solid within 30 m above your head, or take periodic damage, clothing damage and heavy pain.', [], null],

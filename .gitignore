@@ -6,6 +6,7 @@
 /moonevents_config.cpp
 /objects.tsv
 /classed.tsv
+/bbox.tsv
 # dated snapshots of earlier mod builds, kept for diffs
 /*-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]*
 

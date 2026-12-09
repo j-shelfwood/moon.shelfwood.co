@@ -2,6 +2,7 @@
 // Dumps every object of a DayZ OPRW v32 wrp (Deer Isle) to TSV: id, model, x, y, z.
 // Layout observed in deerisle.wrp: model table = u32 count + C strings; object records are
 // 64 bytes: u32 2, u32 0, u32 objectId, u32 modelIndex, float[9] rotation, float[3] x,y(alt),z.
+// Columns ax az / dx dz: x and z parts of the aside and dir axes (scale included), for rotated footprints.
 // Usage: bun parse-wrp.ts <x.wrp> <out.tsv> <modelTableOffset> [recordScanStart]
 // Offsets: deerisle 0x02d0bf4f 49254203; moon 3902212
 const [wrp, out, mt, rs] = Bun.argv.slice(2);
@@ -20,9 +21,9 @@ const isRec = (p: number) => {
   if (Math.abs(l0-l1)>0.05*l0||Math.abs(l1-l2)>0.05*l0) return false;
   const x = f(q+36), z = f(q+44); return x > -100 && x < 20500 && z > -100 && z < 20500;
 };
-const lines: string[] = ["id\tmodel\tx\ty\tz"]; let p = rs ? Number(rs) : o, n = 0, gaps = 0;
+const lines: string[] = ["id\tmodel\tx\ty\tz\tax\taz\tdx\tdz"]; let p = rs ? Number(rs) : o, n = 0, gaps = 0;
 while (p < buf.length - 64) {
-  if (isRec(p)) { const q = p + 16; lines.push(`${dv.getUint32(p+8,true)}\t${models[dv.getUint32(p+12,true)]}\t${f(q+36).toFixed(2)}\t${f(q+40).toFixed(2)}\t${f(q+44).toFixed(2)}`); n++; p += 64; }
+  if (isRec(p)) { const q = p + 16; lines.push(`${dv.getUint32(p+8,true)}\t${models[dv.getUint32(p+12,true)]}\t${f(q+36).toFixed(2)}\t${f(q+40).toFixed(2)}\t${f(q+44).toFixed(2)}\t${f(q).toFixed(4)}\t${f(q+8).toFixed(4)}\t${f(q+24).toFixed(4)}\t${f(q+32).toFixed(4)}`); n++; p += 64; }
   else { p++; gaps++; }
 }
 await Bun.write(out, lines.join("\n") + "\n");
