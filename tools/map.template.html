@@ -40,6 +40,12 @@ h3 .n{background:var(--acc);color:#000;border-radius:50%;width:18px;height:18px;
 .site{color:#ffeb3b;font:700 11px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
 .glbl{color:#fff9;font:600 11px ui-monospace;text-shadow:0 0 3px #000;white-space:nowrap}
 .spawn{color:#69f0ae;font:600 11px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+.zlbl{color:#fff;font:700 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
+.card{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;padding:6px 10px 8px;margin-bottom:10px}
+.card.have{background:#ffffff0d}
+.card h3{color:var(--c);margin:4px 0 4px;justify-content:space-between}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:4px 0 6px;font-size:12px}.card dt{color:var(--mut)}.card dd{margin:0}
+.flow{margin:4px 0 0 0;padding-left:18px;line-height:1.45}
 .gate{color:#e040fb;font:700 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
 #xy{position:fixed;bottom:10px;left:calc(var(--sw) + 20px);transition:var(--ease);z-index:1000;background:#000b;color:#fff;font:12px ui-monospace;padding:3px 6px;border-radius:3px}
 input[type=text],input[type=number]{background:#0d0f12;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 7px;font:13px ui-monospace}
@@ -56,8 +62,9 @@ body.closed #xy{left:10px}
 .leaflet-container img.leaflet-tile{mix-blend-mode:normal}
 </style></head><body>
 <div id="side">
-  <div id="tabs"><button data-p="quest" class="on">Progression</button><button data-p="search">Search</button><button data-p="term">Terminals</button><button data-p="info">Info</button></div>
+  <div id="tabs"><button data-p="quest" class="on">Progression</button><button data-p="cards">Keycards</button><button data-p="search">Search</button><button data-p="term">Terminals</button><button data-p="info">Info</button></div>
   <div id="quest" class="pane on"></div>
+  <div id="cards" class="pane"></div>
   <div id="search" class="pane"><input id="q" type="text" placeholder="Settlement, GPS (027 056) or metres (4733 6695)" style="width:100%;box-sizing:border-box"><div id="qr"></div></div>
   <div id="term" class="pane"></div>
   <div id="info" class="pane"></div>
@@ -129,11 +136,30 @@ for (const s of D.sites) {
 }
 reg('sites', `Lander crash sites (${D.sites.length})`, sites, true);
 
+/** Keycard levels. Which dark zone holds a level is read from where its spawners stand, and the nearest gate from there. */
+const CARDS = [
+  { k: 'key1', door: 'keycard_door1', name: 'Marginis', colour: 'yellow', col: '#ffd600', lvl: 1 },
+  { k: 'key2', door: 'keycard_door2', name: 'Crisium', colour: 'red', col: '#ff1744', lvl: 2 },
+  { k: 'key3', door: 'keycard_door3', name: 'Imbrium', colour: 'green', col: '#00e676', lvl: 3 },
+  { k: 'key4', door: 'keycard_door4', name: 'Vaporum', colour: 'blue', col: '#2979ff', lvl: 4 },
+];
+const nearestName = (x, z) => D.names.map(n => [n.n, Math.hypot(n.x - x, n.z - z)]).sort((a, b) => a[1] - b[1])[0][0];
+const gateName = i => `Gate ${i + 1} · ${nearestName(D.gates[i].x, D.gates[i].z)}`;
+const nearestGate = (x, z) => D.gates.map((g, i) => [i, Math.hypot(g.x - x, g.z - z)]).sort((a, b) => a[1] - b[1])[0];
+const zoneAt = (x, z) => D.dark.find(d => Math.hypot(x - d.x, z - d.z) <= d.r);
+for (const c of CARDS) {
+  c.pts = D.cats[c.k].pts.map(([x, z]) => [x, z]);
+  c.zone = D.dark.find(d => c.pts.length && c.pts.every(([x, z]) => Math.hypot(x - d.x, z - d.z) <= d.r));
+  if (c.zone) [c.gate, c.dist] = nearestGate(c.zone.x, c.zone.z);
+  c.doors = D.complex.filter(o => o.c === c.door).map(o => [o.x, o.z]);
+}
+const cardOfZone = d => CARDS.find(c => c.zone === d);
+
 const gates = L.layerGroup();
 for (const [i, g] of D.gates.entries()) {
   L.circleMarker(P(g.x, g.z), { radius: 9, color: '#e040fb', weight: 3, fillColor: '#4a148c', fillOpacity: 0.8 })
-    .bindPopup(`<b>Portal gate ${i + 1}</b><br>${pos(g.x, g.z)}, yaw ${g.yaw}°<br>Teleports for 2 min once the dust storm reaches it (after a 1 min spin-up). Walk into the beam from the front.<br>Sends you to plume room ${i + 1} in the underground complex (${gps(g.tx, g.tz)}), one of ${g.n} random points.`).addTo(gates);
-  L.marker(P(g.x, g.z), { icon: L.divIcon({ className: 'gate', html: '◎ Gate ' + (i + 1), iconAnchor: [20, -12] }), interactive: false }).addTo(gates);
+    .bindPopup(`<b>${gateName(i)}</b><br>${pos(g.x, g.z)}, yaw ${g.yaw}°<br>${CARDS.filter(c => c.gate === i).map(c => `Nearest gate to the <b style="color:${c.col}">${c.name}</b> dark zone (${Math.round(c.dist)} m).<br>`).join('')}Teleports for 2 min once the dust storm reaches it (after a 1 min spin-up). Walk into the beam from the front.<br>Sends you to plume room ${i + 1} in the underground complex (${gps(g.tx, g.tz)}), one of ${g.n} random points.`).addTo(gates);
+  L.marker(P(g.x, g.z), { icon: L.divIcon({ className: 'gate', html: '◎ ' + gateName(i), iconAnchor: [20, -12] }), interactive: false }).addTo(gates);
   L.polyline([P(g.x, g.z), P(g.tx, g.tz)], { color: '#e040fb', weight: 1, dashArray: '6 8', opacity: 0.6, interactive: false }).addTo(gates);
 }
 reg('gates', `Portal gates (${D.gates.length})`, gates, true);
@@ -149,7 +175,12 @@ for (const p of D.plumes) {
 reg('plumes', `Plume exits (complex to surface, ${D.plumes.length})`, plumes, true);
 
 const dark = L.layerGroup();
-for (const d of D.dark) L.circle(P(d.x, d.z), { radius: d.r, color: '#7e57c2', weight: 1, fillColor: '#000', fillOpacity: 0.45 }).bindPopup(`<b>Dark zone ${d.n}</b><br>radius ${d.r} m. Near-total darkness: bring a light.`).addTo(dark);
+for (const d of D.dark) {
+  const c = cardOfZone(d), col = c ? c.col : '#7e57c2';
+  L.circle(P(d.x, d.z), { radius: d.r, color: col, weight: 3, fillColor: '#000', fillOpacity: 0.45 })
+    .bindPopup(`<b>Dark zone ${d.n.replace('zone_0', '')}${c ? `: <span style="color:${c.col}">${c.name} keycards (L${c.lvl}, ${c.colour})</span>` : ''}</b><br>${pos(d.x, d.z)}, radius ${d.r} m<br>${c ? `Holds all ${c.pts.length} ${c.name} keycard spawners.<br>Nearest gate: <b>${gateName(c.gate)}</b>, ${Math.round(c.dist)} m (${gps(D.gates[c.gate].x, D.gates[c.gate].z)}).<br>` : ''}Near-total darkness: bring a light.`).addTo(dark);
+  if (c) L.marker(P(d.x, d.z), { icon: L.divIcon({ className: 'zlbl', html: `<span style="color:${c.col}">■</span> ${c.name} cards`, iconAnchor: [40, 8] }), interactive: false }).addTo(dark);
+}
 reg('dark', `Dark zones (${D.dark.length})`, dark, true);
 
 const spawns = L.layerGroup();
@@ -169,6 +200,8 @@ for (const o of D.complex) {
   const [col, lab] = LVL[o.c] || ['#fff', o.c];
   L.circleMarker(P(o.x, o.z), { radius: 5, color: '#000', weight: 1, fillColor: col, fillOpacity: 1 }).bindTooltip(`${lab}<br>${gps(o.x, o.z)} · alt ${o.y}`).addTo(cx);
 }
+const mr = L.latLngBounds(complexXZ().map(([x, z]) => P(x, z)));
+L.marker(mr.getNorthWest(), { icon: L.divIcon({ className: 'zlbl', html: 'Moonrooms (underground)', iconAnchor: [0, 22] }), interactive: false }).addTo(cx);
 reg('complex', 'Underground complex (doors by keycard level)', cx, true);
 
 const st = L.layerGroup();
@@ -217,6 +250,7 @@ map.on('overlayadd overlayremove', drawLegend);
 drawLegend();
 
 // ---------- helpers ----------
+function complexXZ() { return D.complex.map(o => [o.x, o.z]); }
 function heightAt(x, z) {
   const H = window.HEIGHT; if (!H) return null;
   const c = Math.floor(x / S * H.w), r = H.rowOrder === 'north' ? Math.floor((S - z) / S * H.h) : Math.floor(z / S * H.h);
@@ -240,6 +274,9 @@ function nearbyHtml(title, x, z, rad = 300) {
   for (const [k, lab] of [['oxygen', 'Nearest oxygen'], ['water', 'Nearest water'], ['hab', 'Nearest hab']]) {
     const n = near(D.cats[k].pts.map(([px, pz]) => ({ x: px, z: pz }))); if (n) h += `<tr><td>${lab}</td><td>${Math.round(n[1])} m</td></tr>`;
   }
+  const [gi, gd] = nearestGate(x, z), zn = zoneAt(x, z), zc = zn && cardOfZone(zn);
+  h += `<tr><td>Nearest gate</td><td>${gateName(gi)}, ${Math.round(gd)} m</td></tr>`;
+  if (zn) h += `<tr><td colspan="2"><b>Inside dark zone ${zn.n.replace('zone_0', '')}</b>${zc ? `: <span style="color:${zc.col}">${zc.name} cards</span>` : ''}</td></tr>`;
   return h + `</table><span class="note">within ${rad} m</span>`;
 }
 function show(keys, pts) {
@@ -247,7 +284,7 @@ function show(keys, pts) {
   if (pts && pts.length) map.flyToBounds(L.latLngBounds(pts.map(([x, z]) => P(x, z))).pad(0.15), { duration: 0.6, maxZoom: 1 });
 }
 const ptsOf = (k) => (D.cats[k] ? D.cats[k].pts.map(([x, z]) => [x, z]) : []);
-const complexPts = D.complex.map(o => [o.x, o.z]);
+const complexPts = complexXZ();
 
 // ---------- progression ----------
 const STAGES = [
@@ -288,7 +325,7 @@ const STAGES = [
     ['Each gate has its own <b>plume room</b> in the complex, so teams from different gates do not land on each other.', ['complex'], () => D.gates.map(g => [g.tx, g.tz])],
     ['To get out, walk into your room\'s <b>plume beam</b> (always on): it drops you at one of 5 surface points for that plume.', ['plumes'], () => D.plumes.flatMap(p => p.targets)],
   ]},
-  { t: 'Underground complex (keycards)', why: 'Keycards spawn at fixed spawner props on the surface (shown per level). Each card opens only its own level. Each dark zone holds one level: west (First Light) Marginis, north (Deep Vein) Crisium, south Imbrium; Vaporum spawns at the map edges. A swiped door stays open for everyone, also across restarts, until the next dust storm has ended and no living player is in the moonrooms; then every door relocks. Coming back to the moonrooms after that reset brings you up to a plume exit. Lockpicks do not fit.', steps: [
+  { t: 'Underground complex (keycards)', why: 'Each dark zone holds one keycard colour; each card opens only the moonrooms doors of its own colour. The <b>Keycards</b> tab has the plan per card: dark zone, nearest gate, doors.', steps: [
     ['Leave the arrival room with the <b>button</b> on the door (arrival side only).', ['complex'], () => complexPts],
     [`<span class="sw" style="background:#ffd600"></span><b>Marginis</b> keycard (yellow, L1): ${D.cats.key1.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door1').length} doors.`, ['complex', 'key1'], () => [...ptsOf('key1'), ...D.complex.filter(o => o.c === 'keycard_door1').map(o => [o.x, o.z])]],
     [`<span class="sw" style="background:#ff1744"></span><b>Crisium</b> keycard (red, L2): ${D.cats.key2.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door2').length} doors.`, ['complex', 'key2'], () => [...ptsOf('key2'), ...D.complex.filter(o => o.c === 'keycard_door2').map(o => [o.x, o.z])]],
@@ -318,6 +355,39 @@ function renderQuest() {
   document.getElementById('reset').onclick = () => { for (const k in done) delete done[k]; localStorage.removeItem(KEY); renderQuest(); };
 }
 renderQuest();
+
+// ---------- keycards ----------
+const HAVE = 'moonCards.v1', have = JSON.parse(localStorage.getItem(HAVE) || '{}');
+let routeLine;
+function renderCards() {
+  let h = `<div class="stage"><h3>How a keycard run goes</h3><ol class="flow">
+    <li>Get the card in its <b>dark zone</b>. Bring a light.</li>
+    <li>Go to the <b>nearest portal gate</b> and wait for the <b>dust storm</b>: one per restart, 2 to 3 h after server start, 15 min long (mod defaults). When it reaches the gate: 1 min spin-up, then 2 min teleporting.</li>
+    <li>Walk into the beam <b>from the front</b>. Each gate lands you in its own arrival room in the moonrooms.</li>
+    <li>Leave the arrival room with the <b>button</b> on its door, find a door of your card's colour and <b>swipe at the reader</b>.</li>
+    <li>Out: walk into your room's <b>plume beam</b> (always on), it puts you on the surface.</li></ol></div>`;
+  for (const c of CARDS) {
+    const g = c.zone ? D.gates[c.gate] : null;
+    h += `<div class="card ${have[c.k] ? 'have' : ''}" style="--c:${c.col}"><h3><span>L${c.lvl} ${c.name} (${c.colour})</span><label class="note"><input type="checkbox" data-have="${c.k}" ${have[c.k] ? 'checked' : ''}> we have it</label></h3><dl>
+      <dt>Cards</dt><dd>${c.pts.length} spawners ${c.zone ? `in dark zone ${c.zone.n.replace('zone_0', '')}, <b>${gps(c.zone.x, c.zone.z)}</b>` : 'spread along the map edges, no dark zone'}</dd>
+      <dt>Gate</dt><dd>${g ? `<b>${gateName(c.gate)}</b>, ${Math.round(c.dist)} m from the zone (${gps(g.x, g.z)})` : 'the one nearest the spawner you loot'}</dd>
+      <dt>Doors</dt><dd>${c.doors.length} in the moonrooms</dd></dl>
+      <button class="btn" data-go="cards" data-c="${c.k}">Spawners</button> ${g ? `<button class="btn" data-go="route" data-c="${c.k}">Route to gate</button>` : ''} <button class="btn" data-go="doors" data-c="${c.k}">Doors</button></div>`;
+  }
+  h += `<div class="stage"><h3>When doors relock</h3><p class="why">A swiped door stays open for everyone, also across server restarts. Once a dust storm has ended and no living player is in the moonrooms, every keycard and button door relocks. Logging back in down there after that sends you up to a plume exit. Lockpicks do not fit keycard doors.</p></div>`;
+  const el = document.getElementById('cards'); el.innerHTML = h;
+  el.querySelectorAll('[data-have]').forEach(cb => cb.onchange = () => { have[cb.dataset.have] = cb.checked; localStorage.setItem(HAVE, JSON.stringify(have)); renderCards(); });
+  el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    const c = CARDS.find(c => c.k === b.dataset.c);
+    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+    if (b.dataset.go === 'cards') return show([c.k, 'dark'], c.pts);
+    if (b.dataset.go === 'doors') return show(['complex'], c.doors);
+    const g = D.gates[c.gate];
+    routeLine = L.polyline([P(c.zone.x, c.zone.z), P(g.x, g.z)], { color: c.col, weight: 4, dashArray: '10 8', interactive: false }).addTo(map);
+    show(['dark', 'gates'], [[c.zone.x, c.zone.z], [g.x, g.z]]);
+  });
+}
+renderCards();
 
 // ---------- search ----------
 const q = document.getElementById('q'), qr = document.getElementById('qr');
