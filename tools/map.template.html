@@ -202,6 +202,9 @@ for (const o of D.complex) {
 }
 const mr = L.latLngBounds(complexXZ().map(([x, z]) => P(x, z)));
 L.marker(mr.getNorthWest(), { icon: L.divIcon({ className: 'zlbl', html: 'Moonrooms (underground)', iconAnchor: [0, 22] }), interactive: false }).addTo(cx);
+L.circleMarker(P(D.ltv1.x, D.ltv1.z), { radius: 9, color: '#2979ff', weight: 3, fillColor: '#ffab00', fillOpacity: 1 })
+  .bindPopup(`<b>LTV1 "Selene" pad</b> (underground, alt ${Math.round(D.ltv1.y)} m)<br>${pos(D.ltv1.x, D.ltv1.z)}<br>Behind the two <b style="color:#2979ff">Vaporum (L4, blue)</b> doors. A new LTV1 appears when the pad is clear, nobody is within 38 m and fewer than ${D.ltv1.max} exist. It flies out through the vertical tunnel. Flying one off relocks both blue doors.`).addTo(cx);
+L.marker(P(D.ltv1.x, D.ltv1.z), { icon: L.divIcon({ className: 'zlbl', html: '✈ LTV1 pad', iconAnchor: [-12, 8] }), interactive: false }).addTo(cx);
 reg('complex', 'Underground complex (doors by keycard level)', cx, true);
 
 const st = L.layerGroup();
@@ -331,7 +334,7 @@ const STAGES = [
     [`<span class="sw" style="background:#ff1744"></span><b>Crisium</b> keycard (red, L2): ${D.cats.key2.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door2').length} doors.`, ['complex', 'key2'], () => [...ptsOf('key2'), ...D.complex.filter(o => o.c === 'keycard_door2').map(o => [o.x, o.z])]],
     [`<span class="sw" style="background:#00e676"></span><b>Imbrium</b> keycard (green, L3): ${D.cats.key3.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door3').length} doors.`, ['complex', 'key3'], () => [...ptsOf('key3'), ...D.complex.filter(o => o.c === 'keycard_door3').map(o => [o.x, o.z])]],
     [`<span class="sw" style="background:#2979ff"></span><b>Vaporum</b> keycard (blue, L4): ${D.cats.key4.pts.length} spawners → ${D.complex.filter(o => o.c === 'keycard_door4').length} doors.`, ['complex', 'key4'], () => [...ptsOf('key4'), ...D.complex.filter(o => o.c === 'keycard_door4').map(o => [o.x, o.z])]],
-    [`Sealed cell spawners (${D.cats.sealed.pts.length}): purpose not in the client files.`, ['sealed'], () => ptsOf('sealed')],
+    [`Sealed cell spawners (${D.cats.sealed.pts.length}), near Undercroft: the <b>Sealed Power Cell</b> that powers the LTV1 (see the Keycards tab).`, ['sealed'], () => ptsOf('sealed')],
   ]},
 ];
 const KEY = 'moonQuest.v1';
@@ -371,11 +374,19 @@ function renderCards() {
     h += `<div class="card ${have[c.k] ? 'have' : ''}" style="--c:${c.col}"><h3><span>L${c.lvl} ${c.name} (${c.colour})</span><label class="note"><input type="checkbox" data-have="${c.k}" ${have[c.k] ? 'checked' : ''}> we have it</label></h3><dl>
       <dt>Cards</dt><dd>${c.pts.length} spawners ${c.zone ? `in dark zone ${c.zone.n.replace('zone_0', '')}, <b>${gps(c.zone.x, c.zone.z)}</b>` : 'spread along the map edges, no dark zone'}</dd>
       <dt>Gate</dt><dd>${g ? `<b>${gateName(c.gate)}</b>, ${Math.round(c.dist)} m from the zone (${gps(g.x, g.z)})` : 'the one nearest the spawner you loot'}</dd>
-      <dt>Doors</dt><dd>${c.doors.length} in the moonrooms</dd></dl>
+      <dt>Doors</dt><dd>${c.doors.length} in the moonrooms${c.lvl === 4 ? ', both into the <b>LTV1 pad room</b>' : ''}</dd></dl>
       <button class="btn" data-go="cards" data-c="${c.k}">Spawners</button> ${g ? `<button class="btn" data-go="route" data-c="${c.k}">Route to gate</button>` : ''} <button class="btn" data-go="doors" data-c="${c.k}">Doors</button></div>`;
   }
+  h += `<div class="stage"><h3>End-game: fly the LTV1 "Selene"</h3><ol class="flow">
+    <li>Get a <b style="color:#2979ff">Vaporum (blue)</b> card from one of the spawners along the map edges.</li>
+    <li>In the moonrooms, open one of the two blue doors into the <b>LTV1 pad room</b> under the vertical tunnel. <button class="btn" id="ltvgo">show pad</button></li>
+    <li>It spawns empty. Bring a <b>Sealed Power Cell</b> (8 kg) from the sealed cell spawners near Undercroft <button class="btn" id="cellgo">show</button> for its Power Cell slot (the Rover Power Cell does not fit), and fill the four <b>Regolith Hoppers</b> with <b>consolidated regolith</b> (3 each, 12 total).</li>
+    <li>Each piece gives 150 s of hover, so a full load is about 30 min; idling on the pads burns a fifth of that. The engine stops when the hoppers are empty.</li>
+    <li>Fly out through the vertical tunnel. Cruise 20 m/s, boost 45 m/s. Taking it off the pad relocks both blue doors and a new one spawns (at most ${D.ltv1.max} at a time; a flown-off LTV1 despawns after 24 h).</li></ol></div>`;
   h += `<div class="stage"><h3>When doors relock</h3><p class="why">A swiped door stays open for everyone, also across server restarts. Once a dust storm has ended and no living player is in the moonrooms, every keycard and button door relocks. Logging back in down there after that sends you up to a plume exit. Lockpicks do not fit keycard doors.</p></div>`;
   const el = document.getElementById('cards'); el.innerHTML = h;
+  el.querySelector('#ltvgo').onclick = () => show(['complex', 'key4'], [[D.ltv1.x, D.ltv1.z], ...CARDS[3].doors]);
+  el.querySelector('#cellgo').onclick = () => show(['sealed'], ptsOf('sealed'));
   el.querySelectorAll('[data-have]').forEach(cb => cb.onchange = () => { have[cb.dataset.have] = cb.checked; localStorage.setItem(HAVE, JSON.stringify(have)); renderCards(); });
   el.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const c = CARDS.find(c => c.k === b.dataset.c);
