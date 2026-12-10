@@ -85,14 +85,20 @@ map.fitBounds([[3000, 300], [9500, 6500]]);
 // ---------- buildings: rotated model footprints from moon.wrp (tools/build-buildings.ts) ----------
 if (window.BUILDINGS) {
   const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup();
+  const HEIGHTS = [[30, '#ff1744', 0.75], [15, '#ff9100', 0.6], [8, '#ffd740', 0.45], [0, '#cfd8dc', 0.3]];
+  const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   for (let i = 0; i < f.length; i += 9) {
-    const [name, kind] = models[f[i]].split('|'), pts = [];
-    for (let k = 1; k < 9; k += 2) pts.push(P(f[i + k] / 10, f[i + k + 1] / 10));
-    const big = kind === '1';
-    L.polygon(pts, { renderer: R, color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: big ? '#ffca28' : '#cfd8dc', fillOpacity: big ? 0.35 : 0.3 })
-      .bindTooltip(name, { sticky: true }).addTo(big ? enter : props);
+    const [name, kind, hs] = models[f[i]].split('|'), h = +hs, c = [];
+    for (let k = 1; k < 9; k += 2) c.push([f[i + k] / 10, f[i + k + 1] / 10]);
+    const big = kind === '1', [, fill, op] = HEIGHTS.find(([min]) => h >= min);
+    const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2, fx = (c[2][0] + c[3][0]) / 2, fz = (c[2][1] + c[3][1]) / 2;
+    const facing = COMPASS[Math.round(((Math.atan2(fx - cx, fz - cz) * 180 / Math.PI + 360) % 360) / 45) % 8];
+    const g = big ? enter : props, tip = `${name}<br>${h} m tall, front faces ${facing}`;
+    L.polygon(c.map(([x, z]) => P(x, z)), { renderer: R, color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: fill, fillOpacity: op })
+      .bindTooltip(tip, { sticky: true }).addTo(g);
+    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { renderer: R, color: '#fff', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
   }
-  reg('buildings', `<span class="sw" style="background:#ffca28"></span>Buildings (enterable, ${enter.getLayers().length})`, enter, true);
+  reg('buildings', `<span class="sw" style="background:#ffca28"></span>Buildings (enterable, ${enter.getLayers().length}); fill by height: <span style="color:#ff1744">30 m+</span> <span style="color:#ff9100">15 m+</span> <span style="color:#ffd740">8 m+</span>, white line points to the front`, enter, true);
   reg('props', `<span class="sw" style="background:#90a4ae"></span>Structures and props (${props.getLayers().length})`, props, true);
 }
 
