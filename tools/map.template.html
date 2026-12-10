@@ -40,6 +40,9 @@ input[type=text],input[type=number]{background:#0d0f12;color:var(--fg);border:1p
 table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:2px 4px;border-bottom:1px solid var(--line)}
 .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;border:1px solid #000}
 .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.thumbs img{width:100%;border-radius:3px;cursor:pointer;border:1px solid var(--line)}
+.legend{background:#111d;color:#eee;font:12px system-ui;padding:6px 9px;border-radius:4px;max-height:45vh;overflow:auto;max-width:260px}
+.legend summary{cursor:pointer;font-weight:600}.legend .lh{margin:6px 0 2px;font-weight:600;color:#ffe082}.legend .note{opacity:.7;margin-top:3px}
+.lg{display:inline-block;width:14px;height:9px;margin-right:5px;border:1px solid}
 .leaflet-control-layers{font:12px system-ui;max-height:70vh;overflow:auto}
 .leaflet-popup-content{font:12px system-ui}
 .leaflet-container img.leaflet-tile{mix-blend-mode:normal}
@@ -58,10 +61,10 @@ table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:2p
 <script>
 const D = /*__DATA__*/null;
 const S = D.size;
-const map = L.map('map', { crs: L.CRS.Simple, minZoom: -6, maxZoom: 3, zoomSnap: 0.25, preferCanvas: true });
+/** One canvas for every vector layer: a second canvas on top would swallow the hover and click events of the one below. */
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: -6, maxZoom: 3, zoomSnap: 0.25, renderer: L.canvas({ padding: 0.5 }) });
 const P = (x, z) => [z, x];
 const B = [[0, 0], [S, S]];
-const R = L.canvas({ padding: 0.5 });
 const layers = {}; // key -> layerGroup
 const overlays = {};
 function reg(key, label, g, on) { layers[key] = g; overlays[label] = g; if (on) g.addTo(map); }
@@ -77,29 +80,30 @@ if (bases['Satellite (sharp tiles)']) bases['Satellite (sharp tiles)'] = L.layer
 if (D.extras.hillshade) reg('hill', 'Hillshade', L.imageOverlay('hillshade.png', B, { opacity: 0.55 }), false);
 if (window.CONTOURS) {
   const g = L.layerGroup();
-  for (const [el, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { renderer: R, color: major ? '#ffcc80' : '#ffe0b2', weight: major ? 1.1 : 0.5, opacity: major ? 0.8 : 0.45, interactive: false }).addTo(g);
+  for (const [el, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { color: major ? '#ffcc80' : '#ffe0b2', weight: major ? 1.1 : 0.5, opacity: major ? 0.8 : 0.45, interactive: false }).addTo(g);
   reg('contours', 'Contours', g, false);
 }
 map.fitBounds([[3000, 300], [9500, 6500]]);
 
 // ---------- buildings: rotated model footprints from moon.wrp (tools/build-buildings.ts) ----------
 if (window.BUILDINGS) {
-  const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup();
+  const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup(), n = [0, 0];
   const HEIGHTS = [[30, '#ff1744', 0.75], [15, '#ff9100', 0.6], [8, '#ffd740', 0.45], [0, '#cfd8dc', 0.3]];
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   for (let i = 0; i < f.length; i += 9) {
-    const [name, kind, hs] = models[f[i]].split('|'), h = +hs, c = [];
+    const [id, kind, hs, name] = models[f[i]].split('|'), h = +hs, c = [];
     for (let k = 1; k < 9; k += 2) c.push([f[i + k] / 10, f[i + k + 1] / 10]);
     const big = kind === '1', [, fill, op] = HEIGHTS.find(([min]) => h >= min);
     const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2, fx = (c[2][0] + c[3][0]) / 2, fz = (c[2][1] + c[3][1]) / 2;
     const facing = COMPASS[Math.round(((Math.atan2(fx - cx, fz - cz) * 180 / Math.PI + 360) % 360) / 45) % 8];
-    const g = big ? enter : props, tip = `${name}<br>${h} m tall, front faces ${facing}`;
-    L.polygon(c.map(([x, z]) => P(x, z)), { renderer: R, color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: fill, fillOpacity: op })
+    n[+big]++;
+    const g = big ? enter : props, tip = `<b>${name}</b>${big ? ' (enterable)' : ''}<br>${h} m tall, front faces ${facing}<br><span style="opacity:.6">${id}</span>`;
+    L.polygon(c.map(([x, z]) => P(x, z)), { color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: fill, fillOpacity: op })
       .bindTooltip(tip, { sticky: true }).addTo(g);
-    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { renderer: R, color: '#fff', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
+    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { color: '#fff', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
   }
-  reg('buildings', `<span class="sw" style="background:#ffca28"></span>Buildings (enterable, ${enter.getLayers().length}); fill by height: <span style="color:#ff1744">30 m+</span> <span style="color:#ff9100">15 m+</span> <span style="color:#ffd740">8 m+</span>, white line points to the front`, enter, true);
-  reg('props', `<span class="sw" style="background:#90a4ae"></span>Structures and props (${props.getLayers().length})`, props, true);
+  reg('buildings', `<span class="sw" style="background:#ffca28"></span>Buildings (enterable, ${n[1]})`, enter, true);
+  reg('props', `<span class="sw" style="background:#90a4ae"></span>Structures and props (${n[0]})`, props, true);
 }
 
 // ---------- static overlays ----------
@@ -161,7 +165,7 @@ for (const o of D.complex) {
 reg('complex', 'Underground complex (doors by keycard level)', cx, true);
 
 const st = L.layerGroup();
-for (const [x, z] of D.structs) L.circleMarker(P(x, z), { renderer: R, radius: 1, stroke: false, fillColor: '#ddd', fillOpacity: 0.55, interactive: false }).addTo(st);
+for (const [x, z] of D.structs) L.circleMarker(P(x, z), { radius: 1, stroke: false, fillColor: '#ddd', fillOpacity: 0.55, interactive: false }).addTo(st);
 reg('structs', `All structures (${D.structs.length})`, st, false);
 
 for (const [k, c] of Object.entries(D.cats)) {
@@ -169,7 +173,7 @@ for (const [k, c] of Object.entries(D.cats)) {
   for (const [x, z, m] of c.pts) {
     let extra = '';
     if (k === 'terminal') { const t = D.terms.find(t => t.x === x && t.z === z); extra = `<br>Listed sites in range (1500 m): ${t && t.sites.length ? t.sites.join(', ') : 'none'}`; }
-    L.circleMarker(P(x, z), { renderer: R, radius: 4.5, color: '#000', weight: 1, fillColor: c.color, fillOpacity: 0.95 }).bindPopup(`<b>${c.label}</b><br>${m}<br>${pos(x, z)}${extra}`).addTo(g);
+    L.circleMarker(P(x, z), { radius: 4.5, color: '#000', weight: 1, fillColor: c.color, fillOpacity: 0.95 }).bindPopup(`<b>${c.label}</b><br>${m}<br>${pos(x, z)}${extra}`).addTo(g);
   }
   reg(k, `<span class="sw" style="background:${c.color}"></span>${c.label} (${c.pts.length})`, g, c.on);
 }
@@ -185,6 +189,25 @@ reg('grid', 'GPS grid (1 km, 100 m when zoomed in)', grid, true);
 const syncFine = () => { const want = map.hasLayer(grid) && map.getZoom() >= -1; if (want !== map.hasLayer(fine)) want ? fine.addTo(map) : map.removeLayer(fine); };
 map.on('zoomend overlayadd overlayremove', syncFine); syncFine();
 L.control.layers(bases, overlays, { collapsed: true }).addTo(map);
+
+/** Legend: the building styling, then a swatch for every marker layer that is switched on. */
+const legend = L.control({ position: 'bottomright' });
+legend.onAdd = () => { const d = L.DomUtil.create('div', 'legend'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d; };
+legend.addTo(map);
+function drawLegend() {
+  const box = (fill, stroke) => `<span class="lg" style="background:${fill};border-color:${stroke}"></span>`;
+  const on = Object.entries(overlays).filter(([label, g]) => map.hasLayer(g) && g !== layers.buildings && g !== layers.props && label.includes('class="sw"'));
+  legend.getContainer().innerHTML = `<details open><summary>Legend</summary>
+    <div class="lh">Buildings by height</div>
+    <div>${box('#ff1744bf', '#fff')}30 m and taller</div><div>${box('#ff910099', '#fff')}15 to 30 m</div>
+    <div>${box('#ffd74073', '#fff')}8 to 15 m</div><div>${box('#cfd8dc4d', '#fff')}under 8 m</div>
+    <div>${box('transparent', '#ffe082')}yellow outline: enterable</div>
+    <div><span class="lg" style="border:0;height:2px;background:#fff;vertical-align:middle"></span>white line: points to the front</div>
+    <div class="note">Hover a shape for its name and height.</div>
+    ${on.length ? '<div class="lh">Markers</div>' + on.map(([label]) => `<div>${label}</div>`).join('') : ''}</details>`;
+}
+map.on('overlayadd overlayremove', drawLegend);
+drawLegend();
 
 // ---------- helpers ----------
 function heightAt(x, z) {
