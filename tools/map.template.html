@@ -291,7 +291,7 @@ const STAGES = [
   { t: 'Survive the surface', why: 'Your suit runs on oxygen. Everything else waits until you can refill it.', steps: [
     [`Refill O2 canisters and tanks at an <b>oxygen station</b> (${D.cats.oxygen.pts.length} on the map). EMSP, transceiver and moonpacks bags act as life support and also refill from canisters.`, ['oxygen'], () => ptsOf('oxygen')],
     [`Find water at <b>water tanks</b> (${D.cats.water.pts.length}). Hydration and nutrient sachets work inside the helmet.`, ['water'], () => ptsOf('water')],
-    ['Stay inside the <b>map boundary</b> (300 to 9700 m on both axes): outside it you take health and shock damage.', ['bound'], () => [[300, 300], [9700, 9700]]],
+    ['Stay inside the <b>map boundary</b> (300 to 9700 m on both axes). Outside it the HUD reads RADIATION GRADIENT RISING and you lose 1.5 health per second (about 67 s from full), flat, no buildup; it stops the moment you are back inside. Without enough helmet protection or O2 you lose 3 health and 7 shock per second after a 2 s grace (shock stops at 26, just above knock-out).', ['bound'], () => [[300, 300], [9700, 9700]]],
     ['Bring a light into the <b>dark zones</b> (3), where light is cut to almost nothing.', ['dark'], () => D.dark.map(d => [d.x, d.z])],
     ['<b>Moonfall</b> meteor showers: first one 2 to 3¾ h after restart, then every 4 h, lasting 10 min (mod defaults; the server can change them). Get something solid within 30 m above your head, or take periodic damage, clothing damage and heavy pain.', [], null],
   ]},
