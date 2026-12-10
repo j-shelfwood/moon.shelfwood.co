@@ -8,9 +8,16 @@
 <style>
 :root{--bg:#14161a;--fg:#e8e8e8;--mut:#9aa0a6;--acc:#ffd54f;--line:#2a2e35}
 html,body{height:100%;margin:0;background:#111;color:var(--fg);font:13px system-ui}
-#wrap{display:flex;height:100%}
-#side{width:380px;min-width:380px;background:var(--bg);border-right:1px solid var(--line);display:flex;flex-direction:column}
-#map{flex:1}
+#map{position:fixed;inset:0}
+:root{--sw:min(380px,calc(100vw - 20px));--ease:transform .25s ease,left .25s ease}
+#side{position:fixed;top:10px;left:10px;bottom:10px;width:var(--sw);z-index:1001;background:#14161aee;backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px #0009;display:flex;flex-direction:column;overflow:hidden;transition:var(--ease)}
+body.closed #side{transform:translateX(calc(-100% - 20px))}
+#toggle{position:fixed;top:10px;left:calc(var(--sw) + 20px);z-index:1001;background:#14161aee;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:600 12px system-ui;cursor:pointer;box-shadow:0 2px 8px #0008;transition:var(--ease)}
+#toggle:hover{background:#263238}
+body.closed #toggle{left:10px}
+.leaflet-left{transition:var(--ease);transform:translateX(calc(var(--sw) + 10px))}
+.leaflet-top.leaflet-left{top:40px}
+body.closed .leaflet-left{transform:none}
 #tabs{display:flex;border-bottom:1px solid var(--line)}
 #tabs button{flex:1;background:none;border:0;color:var(--mut);padding:10px 4px;font:600 12px system-ui;cursor:pointer;border-bottom:2px solid transparent}
 #tabs button.on{color:var(--fg);border-bottom-color:var(--acc)}
@@ -34,7 +41,7 @@ h3 .n{background:var(--acc);color:#000;border-radius:50%;width:18px;height:18px;
 .glbl{color:#fff9;font:600 11px ui-monospace;text-shadow:0 0 3px #000;white-space:nowrap}
 .spawn{color:#69f0ae;font:600 11px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
 .gate{color:#e040fb;font:700 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap}
-#xy{position:absolute;bottom:8px;left:392px;z-index:1000;background:#000b;color:#fff;font:12px ui-monospace;padding:3px 6px;border-radius:3px}
+#xy{position:fixed;bottom:10px;left:calc(var(--sw) + 20px);transition:var(--ease);z-index:1000;background:#000b;color:#fff;font:12px ui-monospace;padding:3px 6px;border-radius:3px}
 input[type=text],input[type=number]{background:#0d0f12;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 7px;font:13px ui-monospace}
 .res{padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer}.res:hover{background:#1e2228}
 table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:2px 4px;border-bottom:1px solid var(--line)}
@@ -43,11 +50,11 @@ table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:2p
 .legend{background:#111d;color:#eee;font:12px system-ui;padding:6px 9px;border-radius:4px;max-height:45vh;overflow:auto;max-width:260px}
 .legend summary{cursor:pointer;font-weight:600}.legend .lh{margin:6px 0 2px;font-weight:600;color:#ffe082}.legend .note{opacity:.7;margin-top:3px}
 .lg{display:inline-block;width:14px;height:9px;margin-right:5px;border:1px solid}
+body.closed #xy{left:10px}
 .leaflet-control-layers{font:12px system-ui;max-height:70vh;overflow:auto}
 .leaflet-popup-content{font:12px system-ui}
 .leaflet-container img.leaflet-tile{mix-blend-mode:normal}
 </style></head><body>
-<div id="wrap">
 <div id="side">
   <div id="tabs"><button data-p="quest" class="on">Progression</button><button data-p="search">Search</button><button data-p="term">Terminals</button><button data-p="info">Info</button></div>
   <div id="quest" class="pane on"></div>
@@ -55,8 +62,8 @@ table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:2p
   <div id="term" class="pane"></div>
   <div id="info" class="pane"></div>
 </div>
+<button id="toggle" title="Show or hide the guide (G)"></button>
 <div id="map"></div>
-</div>
 <div id="xy"></div>
 <script>
 const D = /*__DATA__*/null;
@@ -360,6 +367,15 @@ document.getElementById('info').innerHTML = `<h3>Source</h3><p class="note">Ever
 <h3>Controls</h3><p class="note">Coordinates read like the in-game GPS: <b>XXX ZZZ</b> in 100 m cells, first number from the west, second from the north (x = XXX·100, z = 10240 − ZZZ·100). Type a GPS reading in Search to jump to its cell. Click the map for the GPS reading (copied to the clipboard), altitude, terminal fractions and what is nearby. Base layer, hillshade and contours are in the layer control (top right).</p>`;
 
 // ---------- tabs, cursor, click ----------
+/** The guide panel floats over the full-screen map; closing it slides it out, and the choice is remembered. */
+function setGuide(open) {
+  document.body.classList.toggle('closed', !open);
+  document.getElementById('toggle').textContent = open ? '‹ Hide guide' : '☰ Guide';
+  localStorage.setItem('moon-guide-open', open ? '1' : '0');
+}
+document.getElementById('toggle').onclick = () => setGuide(document.body.classList.contains('closed'));
+document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'g' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) setGuide(document.body.classList.contains('closed')); });
+setGuide(localStorage.getItem('moon-guide-open') !== '0' && innerWidth > 700);
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#tabs button,.pane').forEach(e => e.classList.remove('on')); b.classList.add('on'); document.getElementById(b.dataset.p).classList.add('on'); });
 const xy = document.getElementById('xy');
 map.on('mousemove', e => { const x = e.latlng.lng, z = e.latlng.lat, h = heightAt(x, z); xy.textContent = `${gps(x, z)}  ·  x ${x.toFixed(0)}  z ${z.toFixed(0)}${h != null ? `  alt ${h.toFixed(0)} m` : ''}  ·  terminal ${frac(x, z)}`; });
