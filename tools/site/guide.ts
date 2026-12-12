@@ -79,11 +79,11 @@ export function renderGuide(D: any) {
     },
     {
       t: "The dust storm and the portal gates",
-      why: "One dust storm per restart, at a random moment 2 to 3 h after start, 15 min long including fade in and out (mod defaults). It does no harm, but turns the screen grey. It crosses the map from east to west along the middle (z 5120).",
+      why: "One dust storm per restart, at a random moment 2 to 3 h after start, 15 min long including fade in and out (mod defaults). It needs no minimum number of players online and does no harm, but turns the screen grey. It crosses the map from east to west along the middle (z 5120).",
       steps: [
         `Wait at a <b>portal gate</b> (${D.gates.length}). A gate opens when the storm front passes over it: 1 min spin-up, then 2 min teleporting. In order: ${[...D.gates.keys()].sort((a, b) => D.gates[b].x - D.gates[a].x).map(gateName).join(", ")}. Storm music starts when the edge is within 3 km. ${show("Show", ["gates"], D.gates.map((g: any) => [g.x, g.z]))}`,
         "Walk into the beam from the <b>front</b> of the ring; from behind nothing happens. Not in a vehicle, and not unconscious.",
-        `Each gate has its own dark <b>arrival room</b> on the east side of the moonrooms. ${show("Show plan", ["moonrooms"], D.gates.map((g: any) => [g.tx, g.tz]))}`,
+        `Each gate has its own dark <b>arrival room</b> on the east side of the moonrooms. ${show("Show plan", ["u_arrival"], D.gates.map((g: any) => [g.tx, g.tz]))}`,
         `To get out, walk into your room's <b>plume beam</b> (always on): it drops you at one of its surface points (5 by default). ${show("Show", ["plumes"], D.plumes.flatMap((p: any) => p.targets))}`,
       ],
     },
@@ -98,7 +98,7 @@ export function renderGuide(D: any) {
   const wings = `<p class="why">The moonrooms lie under the south-east corner (${gps(9520, 770)}). Three corridors run east to west: north, middle and south wing, joined by a west and an east connector. The three arrival rooms are at the east end of each wing, the LTV1 hall is south of the south wing.</p>`;
   let cards = `<section class="stage"><h3>The floor plan</h3>${wings}
     <p>${show("Open the floor plan", ["moonrooms"], [[9440, 690], [9615, 845]])}</p>
-    <p class="note">Cut 1.2 m above the floor from the segment models in moonrooms.pbo. Grey: walls; orange: doors; squares: keycard doors by colour; white: arrival-room button doors.</p></section>`;
+    <p>The corridors are open from every arrival room. Each keycard door leads into one locked room: ${D.cards.map((c: any) => `${sw(c.col)}${c.rooms} ${c.name}`).join(", ")}${D.cards[3].rooms === 1 ? " (the LTV1 hall)" : ""}. The plan tints each room in the colour of the card that opens it.</p><p class="note">Cut 1.2 m above the floor from the segment models in moonrooms.pbo; doors read from the placed keycard and button door objects.</p></section>`;
   cards += `<section class="stage"><h3>A keycard run</h3>${steps([
     "Get the card in its <b>dark zone</b>. Bring a light.",
     "Go to the nearest <b>portal gate</b> and wait for the <b>dust storm</b> to pass over it.",
@@ -115,14 +115,14 @@ export function renderGuide(D: any) {
       <dt>Cards</dt><dd>${where}</dd>
       <dt>Gate</dt><dd>${g ? `${gateName(c.gate)}, ${Math.round(c.dist)} m from the zone (${gps(g.x, g.z)})` : "the one nearest the spawner you loot"}</dd>
       <dt>Doors</dt><dd>${c.doors.length} in the moonrooms${c.lvl === 4 ? ", both into the <b>LTV1 hall</b>" : ""}${c.high ? `; ${c.high} of them sit above the corridor ceiling and look unreachable` : ""}</dd></dl>
-      <p>${show("Spawners", [c.k, "dark"], c.pts)} ${g ? show("Gate", ["gates", "dark"], [[c.zone.x, c.zone.z], [g.x, g.z]]) : ""} ${show("Doors", ["moonrooms"], c.doors)}</p></section>`;
+      <p>${show("Spawners", [c.k, "dark"], c.pts)} ${g ? show("Gate", ["gates", "dark"], [[c.zone.x, c.zone.z], [g.x, g.z]]) : ""} ${show("Rooms and doors", [`u_l${c.lvl}`], c.doors)}</p></section>`;
   }
   cards += `<section class="stage"><h3>Door rules</h3><ul class="steps">
     <li>A card opens only doors of its own colour; a higher card does not open lower doors. Cards are not used up, but a ruined card cannot swipe. Lockpicks do not fit.</li>
     <li>A swiped door stays unlocked for everyone, also across restarts; anyone can close it again.</li>
     <li>Every keycard and button door relocks once a dust storm has ended, no storm or gate is active and no living player is inside. Whoever was seen inside before that reset and logs back in is moved up to a plume exit.</li></ul></section>`;
   cards += `<section class="stage"><h3>End-game: fly the LTV1 "Selene"</h3>${steps([
-    `Get a <b style="color:#2979ff">Vaporum (blue)</b> card and open one of the two blue doors into the <b>LTV1 hall</b> under the vertical tunnel. ${show("Show pad", ["moonrooms"], [[D.ltv1.x, D.ltv1.z], ...doors(4)])}`,
+    `Get a <b style="color:#2979ff">Vaporum (blue)</b> card and open one of the two blue doors into the <b>LTV1 hall</b> under the vertical tunnel. ${show("Show pad", ["u_l4", "u_ltv1"], [[D.ltv1.x, D.ltv1.z], ...doors(4)])}`,
     `It spawns empty when the pad is clear, nobody is within 38 m and fewer than ${D.ltv1.max} exist. Bring a <b>Sealed Power Cell</b> (8 kg) from a sealed cell spawner near Undercroft for the Power Cell slot; the Rover Power Cell does not fit. ${show("Show", ["sealed"], pts("sealed"))}`,
     "Fill the four <b>Regolith Hoppers</b> with consolidated regolith (3 each, 12 total). A piece lasts about 250 s of steady hover, so a full load is about 50 min; boosting burns more than twice as fast, idling on the pad a third. The piece being burned is lost on a restart.",
     "With both doors shut and the engine on, the cabin is pressurized. The cell cannot be removed while the engine runs.",

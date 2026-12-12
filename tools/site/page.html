@@ -23,10 +23,9 @@
 </head><body>
 <header id="bar">
   <h1><a href="/" title="The Moon DayZ map">The Moon <span>DayZ map</span></a></h1>
-  <div id="find"><input id="q" type="search" placeholder="Settlement, GPS 027 056, or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
-  <button id="guide-btn" class="tb" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide</button>
-  <button id="under-btn" class="tb" aria-pressed="false" title="Underground floor plan (U)">Underground</button>
-  <button id="layers-btn" class="tb" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers</button>
+  <div id="find"><input id="q" type="search" placeholder="Search a settlement, GPS 027 056 or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
+  <div class="seg" role="group" aria-label="Map level"><button data-mode="surface" aria-pressed="true" title="Surface map">Surface</button><button data-mode="under" aria-pressed="false" title="Underground moonrooms floor plan (U)">Underground</button></div>
+  <div class="acts"><button id="guide-btn" class="tb" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide</button><button id="layers-btn" class="tb" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers</button></div>
 </header>
 <main>
 <div id="map" role="application" aria-label="Interactive map of The Moon"></div>
@@ -37,8 +36,8 @@
   <article id="term" class="pane"><h2>Crash terminals and sites</h2>/*__TERM__*/</article>
   <article id="about" class="pane"><h2>About this map</h2>/*__ABOUT__*/</article>
 </aside>
-<aside id="layers" class="pop" aria-label="Layers and legend">
-  <div class="pop-head"><h2>Layers</h2><button class="x" data-close="layers" aria-label="Close layers">×</button></div>
+<aside id="layers" class="pop" hidden aria-label="Layers and legend">
+  <div class="pop-head"><h2 id="layers-title">Layers</h2><button class="x" data-close="layers" aria-label="Close layers">×</button></div>
   <div id="layer-list"></div>
 </aside>
 <div id="xy" aria-live="off"></div>

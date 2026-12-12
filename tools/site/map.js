@@ -1,6 +1,8 @@
 /**
  * Client for the Moon map. D (inlined by tools/build-map.ts) holds every extracted fact; the guide text is already in
  * the page, so this file only draws layers, runs the layer panel, search and the guide popover, and answers clicks.
+ * Two modes share the map: the surface (satellite and every surface layer) and the underground moonrooms (the floor
+ * plan alone, view locked to the complex). Each layer belongs to one mode.
  */
 const S = D.size;
 const P = (x, z) => [z, x];
@@ -8,11 +10,13 @@ const B = [[0, 0], [S, S]];
 const map = L.map('map', { crs: L.CRS.Simple, minZoom: -6, maxZoom: 4, zoomSnap: 0.25, zoomControl: false, renderer: L.canvas({ padding: 0.5 }) });
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 map.createPane('under').style.zIndex = 150;
-/** The floor plan sits above the surface vectors (overlayPane 400) and lets clicks through to nothing below it. */
-for (const [pane, z] of [['planbg', 410], ['plan', 420]]) Object.assign(map.createPane(pane).style, { zIndex: z, pointerEvents: 'none' });
-L.imageOverlay('satellite.jpg', B, { pane: 'under' }).addTo(map);
-if (D.tiles) L.tileLayer('tiles/{z}/{x}/{y}.jpg', { tileSize: 256, zoomOffset: 6, minNativeZoom: -6, maxNativeZoom: 0, minZoom: -6, maxZoom: 4, bounds: B, noWrap: true }).addTo(map);
-map.fitBounds([[3000, 300], [9500, 6500]]);
+Object.assign(map.createPane('plan').style, { zIndex: 390, pointerEvents: 'none' });
+const surfaceBase = L.layerGroup([L.imageOverlay('satellite.jpg', B, { pane: 'under' })]);
+if (D.tiles) L.tileLayer('tiles/{z}/{x}/{y}.jpg', { tileSize: 256, zoomOffset: 6, minNativeZoom: -6, maxNativeZoom: 0, minZoom: -6, maxZoom: 4, bounds: B, noWrap: true }).addTo(surfaceBase);
+/** Opening view of the surface: every settlement, crash site and gate. */
+const SURFACE_VIEW = L.latLngBounds([...D.names, ...D.sites, ...D.gates].map(o => P(o.x, o.z))).pad(0.05);
+const PB = L.latLngBounds(P(...D.plan.bounds[0]), P(...D.plan.bounds[1]));
+const underBase = L.layerGroup([L.imageOverlay('complex.png', PB, { pane: 'plan' })]);
 
 // ---------- helpers ----------
 function gps(x, z) { const p = n => String(Math.min(999, Math.max(0, Math.floor(n / 100)))).padStart(3, '0'); return `GPS ${p(x)} ${p(S - z)}`; }
@@ -30,9 +34,11 @@ const cardOfZone = d => D.cards.find(c => c.zone && c.zone.n === d.n);
 const label = (x, z, cls, html, anchor) => L.marker(P(x, z), { icon: L.divIcon({ className: cls, html, iconAnchor: anchor }), interactive: false });
 const dot = (x, z, col, r = 4.5) => L.circleMarker(P(x, z), { radius: r, color: '#000', weight: 1, fillColor: col, fillOpacity: 0.95 });
 
-// ---------- layer registry: group, key, label, swatch colour, count, default, builder ----------
+// ---------- layer registry: mode, group, key, label, swatch colour, count, default, builder ----------
 const LAYERS = [];
-const def = (group, key, name, col, count, on, build, sub) => LAYERS.push({ group, key, name, col, count, on, build, sub });
+let MODE = 'surface';
+const def = (group, key, name, col, count, on, build, sub) => LAYERS.push({ mode: 'surface', group, key, name, col, count, on, build, sub });
+const defU = (group, key, name, col, count, on, build) => LAYERS.push({ mode: 'under', group, key, name, col, count, on, build });
 
 def('Map', 'hill', 'Hillshade', '#bdbdbd', null, false, () => L.imageOverlay('hillshade.png', B, { opacity: 0.55 }));
 if (window.CONTOURS) def('Map', 'contours', 'Contours (elevation)', '#ffcc80', null, false, () => {
@@ -83,7 +89,7 @@ const box = (fill, stroke) => `<span class="lg" style="background:${fill};border
 const heightLegend = `<div>${box('#ff1744bf', '#fff')}30 m and taller</div><div>${box('#ff910099', '#fff')}15 to 30 m</div><div>${box('#ffd74073', '#fff')}8 to 15 m</div><div>${box('#cfd8dc4d', '#fff')}under 8 m</div><div>${box('transparent', '#ffe082')}yellow outline: enterable</div><div><span class="lg" style="border:0;height:2px;background:#fff"></span>white tick: the front</div>`;
 if (footprints) {
   def('Map', 'buildings', 'Buildings you can enter', '#ffca28', footprints.n[1], true, () => footprints.enter, heightLegend);
-  def('Map', 'props', 'Structures and props', '#90a4ae', footprints.n[0], true, () => footprints.props);
+  def('Map', 'props', 'Structures and props', '#90a4ae', footprints.n[0], false, () => footprints.props);
 }
 
 const catLayer = k => () => {
@@ -127,7 +133,7 @@ def('Events and travel', 'gates', 'Portal gates', '#e040fb', D.gates.length, tru
   }
   return g;
 });
-def('Events and travel', 'plumes', 'Plume exits (complex to surface)', '#80deea', D.plumes.length, true, () => {
+def('Events and travel', 'plumes', 'Plume exits (complex to surface)', '#80deea', D.plumes.length, false, () => {
   const g = L.layerGroup();
   for (const p of D.plumes) {
     L.circleMarker(P(p.x, p.z), { radius: 7, color: '#80deea', weight: 2, fillColor: '#006064', fillOpacity: 0.9 }).bindPopup(`<b>Plume ${p.n} exit beam</b><br>${pos(p.x, p.z)}, east end of arrival room ${p.n} (underground)<br>Always on. Walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
@@ -139,74 +145,117 @@ def('Events and travel', 'plumes', 'Plume exits (complex to surface)', '#80deea'
   return g;
 });
 
-/** The moonrooms floor plan (tools/complex-plan.py) at its true position, with doors, rooms and the LTV1 pad on top. */
-const LVL = { 1: ['#ffd600', 'Marginis (L1, yellow)'], 2: ['#ff1744', 'Crisium (L2, red)'], 3: ['#00e676', 'Imbrium (L3, green)'], 4: ['#2979ff', 'Vaporum (L4, blue)'] };
-def('Underground', 'moonrooms', 'Moonrooms floor plan', '#ea80fc', null, false, () => {
-  const pl = D.plan, g = L.layerGroup(), [[x0, z0], [x1, z1]] = pl.bounds;
-  L.rectangle([P(x0 - 40, z0 - 40), P(x1 + 40, z1 + 40)], { pane: 'planbg', stroke: false, fillColor: '#0b0c0e', fillOpacity: 0.9, interactive: false }).addTo(g);
-  L.imageOverlay('complex.png', [P(x0, z0), P(x1, z1)], { pane: 'plan', className: 'plan' }).addTo(g);
-  for (const r of pl.rooms) label(r.x, r.z, 'room', r.t, [0, 0]).addTo(g);
-  for (const o of D.complex) {
-    const lvl = (o.c.match(/keycard_door(\d)/) || [])[1], high = o.y > pl.floor + 4;
-    if (!lvl && o.c !== 'button_door') continue;
-    const [col, name] = lvl ? LVL[lvl] : ['#ffffff', 'Arrival-room button door'];
-    const note = lvl ? (high ? `<br>Sits ${Math.round(o.y - pl.floor)} m above the corridor floor, above the ceiling: looks unreachable.` : '<br>Swipe a card of this colour at the reader.') : '<br>Press the button from the arrival side.';
-    L.marker(P(o.x, o.z), { icon: L.divIcon({ className: '', html: `<div class="door${high ? ' high' : ''}" style="background:${col};width:16px;height:16px">${lvl || '●'}</div>`, iconSize: [16, 16], iconAnchor: [8, 8] }) })
-      .bindPopup(`<b>${name}${lvl ? ' keycard door' : ''}</b><br>${gps(o.x, o.z)} · alt ${Math.round(o.y)} m${note}`).addTo(g);
-  }
-  const pin = (x, z, size, fill, ring) => L.marker(P(x, z), { icon: L.divIcon({ className: '', html: `<div class="pin" style="width:${size}px;height:${size}px;background:${fill};border-color:${ring}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }) });
-  pin(D.ltv1.x, D.ltv1.z, 20, '#ffab00', '#2979ff')
-    .bindPopup(`<b>LTV1 "Selene" pad</b> (alt ${Math.round(D.ltv1.y)} m)<br>${pos(D.ltv1.x, D.ltv1.z)}<br>Behind the two blue Vaporum doors, under the vertical tunnel. A new LTV1 spawns when the pad is clear, nobody is within 38 m and fewer than ${D.ltv1.max} exist.`).addTo(g);
-  for (const [i, gt] of D.gates.entries()) pin(gt.tx, gt.tz, 12, '#4a148c', '#e040fb').bindTooltip(`Arrival room ${i + 1}: where ${D.gateNames[i]} drops you (one of ${gt.n} points)`).addTo(g);
+/** Underground: the floor plan (tools/complex-plan.py) with one layer per card: its doors and the rooms it opens. */
+const pin = (x, z, size, fill, ring) => L.marker(P(x, z), { icon: L.divIcon({ className: '', html: `<div class="pin" style="width:${size}px;height:${size}px;background:${fill};border-color:${ring}"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] }) });
+const doorShape = (o, col, html) => {
+  const [hx, hz] = o.axis === 'z' ? [0.3, 0.8] : [0.8, 0.3];
+  return L.rectangle([P(o.x - hx, o.z - hz), P(o.x + hx, o.z + hz)], { color: col, weight: 4, fillColor: col, fillOpacity: 1 }).bindPopup(html);
+};
+for (const c of D.cards) {
+  const doors = D.plan.doors.filter(o => o.lvl === c.lvl), rooms = D.plan.regions.filter(r => r.need && r.need.length === 1 && r.need[0] === c.lvl);
+  defU('Keycard rooms', `u_l${c.lvl}`, `L${c.lvl} ${c.name} (${c.colour})`, c.col, `${rooms.length} rooms`, true, () => {
+    const g = L.layerGroup([L.imageOverlay(`complex-l${c.lvl}.png`, PB, { pane: 'plan' })]);
+    for (const o of doors) {
+      const html = o.high ? `<b>${c.name} keycard door</b><br>Placed ${Math.round(o.y - D.plan.floor)} m above the corridor floor, above the ceiling: looks unreachable.`
+        : `<b>${c.name} keycard door (L${c.lvl}, ${c.colour})</b><br>${gps(o.x, o.z)}<br>Swipe a ${c.colour} card at the reader. Only ${c.colour} cards open it.`;
+      if (o.high) pin(o.x, o.z, 12, c.col, '#000').bindPopup(html).addTo(g); else doorShape(o, c.col, html).addTo(g);
+    }
+    return g;
+  });
+}
+defU('Getting around', 'u_button', 'Arrival-room button doors', '#ffffff', D.plan.doors.filter(o => o.lvl === 0).length, true, () =>
+  L.layerGroup(D.plan.doors.filter(o => o.lvl === 0).map(o => doorShape(o, '#ffffff', '<b>Button door</b><br>Press the button from the arrival side; from outside it does not open.'))));
+defU('Getting around', 'u_arrival', 'Arrival points and plume exits', '#e040fb', null, true, () => {
+  const g = L.layerGroup();
+  for (const [i, gt] of D.gates.entries()) pin(gt.tx, gt.tz, 14, '#4a148c', '#e040fb').bindPopup(`<b>Arrival room ${i + 1}</b><br>${D.gateNames[i]} drops you here, at one of ${gt.n} points, in the dark.`).addTo(g);
   for (const p of D.plumes) pin(p.x, p.z, 14, '#006064', '#80deea').bindPopup(`<b>Plume ${p.n} exit beam</b><br>East end of arrival room ${p.n}. Always on: walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
   return g;
 });
+defU('Getting around', 'u_ltv1', 'LTV1 "Selene" pad', '#ffab00', null, true, () => pin(D.ltv1.x, D.ltv1.z, 20, '#ffab00', '#2979ff')
+  .bindPopup(`<b>LTV1 "Selene" pad</b> (alt ${Math.round(D.ltv1.y)} m)<br>Behind the two blue Vaporum doors, under the vertical tunnel. A new LTV1 spawns when the pad is clear, nobody is within 38 m and fewer than ${D.ltv1.max} exist.`));
+defU('Getting around', 'u_names', 'Room names', '#b0bec5', null, true, () => L.layerGroup(D.plan.rooms.map(r => label(r.x, r.z, 'room', r.t, [0, 0]))));
+const UNDER_LEGEND = `<div class="legend"><div><span class="lg" style="background:#d6dee2;border-color:#d6dee2"></span>wall</div><div><span class="lg" style="background:#78848c;border-color:#78848c"></span>ordinary door</div><div><span class="lg" style="background:#ffd600;border-color:#000"></span>keycard door, in its card colour</div><div><span class="lg" style="background:#ffd60070;border-color:#ffd600"></span>tinted room: opened by that card</div><div class="note">Cut 1.2 m above the floor. The corridors are open from every arrival room; each keycard door leads into one locked room.</div></div>`;
 
-// ---------- layer state and the panel ----------
-const STATE_KEY = 'moon.layers.v2';
+// ---------- layer state, modes and the panel ----------
+const STATE_KEY = 'moon.layers.v3', GROUPS_KEY = 'moon.groups.v1';
 const saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
+const closedGroups = new Set(JSON.parse(localStorage.getItem(GROUPS_KEY) || '["Loot","Other structures"]'));
+const wanted = new Set(saved || LAYERS.filter(l => l.on).map(l => l.key));
 const built = {};
 const layerOf = k => built[k] || (built[k] = LAYERS.find(l => l.key === k).build());
 const isOn = k => built[k] && map.hasLayer(built[k]);
 function setLayer(k, on) {
-  if (!LAYERS.find(l => l.key === k)) return;
+  const l = LAYERS.find(l => l.key === k); if (!l) return;
+  on ? wanted.add(k) : wanted.delete(k);
+  localStorage.setItem(STATE_KEY, JSON.stringify([...wanted]));
+  if (l.mode !== MODE) return;
   if (on && !isOn(k)) layerOf(k).addTo(map);
   if (!on && isOn(k)) map.removeLayer(built[k]);
   document.querySelectorAll(`.lay[data-k="${k}"]`).forEach(b => b.setAttribute('aria-pressed', on));
   const sub = document.getElementById('sub-' + k); if (sub) sub.hidden = !on;
-  if (k === 'moonrooms') document.getElementById('under-btn').setAttribute('aria-pressed', on);
-  localStorage.setItem(STATE_KEY, JSON.stringify(LAYERS.filter(l => isOn(l.key)).map(l => l.key)));
 }
-(function renderLayerPanel() {
-  let h = '', grp = '';
-  for (const l of LAYERS) {
-    if (l.group !== grp) { grp = l.group; h += `<div class="grp">${grp}</div>`; }
-    h += `<button class="lay" data-k="${l.key}" aria-pressed="false"><span class="sw" style="background:${l.col}"></span><span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}</button>`;
-    if (l.sub) h += `<div class="sub" id="sub-${l.key}" hidden>${l.sub}</div>`;
+function renderLayerPanel() {
+  const groups = [...new Set(LAYERS.filter(l => l.mode === MODE).map(l => l.group))];
+  let h = MODE === 'under' ? UNDER_LEGEND : '';
+  for (const grp of groups) {
+    const ls = LAYERS.filter(l => l.mode === MODE && l.group === grp), open = !closedGroups.has(grp);
+    h += `<section class="grp"><button class="grp-h" aria-expanded="${open}" data-g="${grp}"><span>${grp}</span><span class="ct">${ls.filter(l => wanted.has(l.key)).length}/${ls.length}</span></button><div class="grp-b"${open ? '' : ' hidden'}>`;
+    for (const l of ls) {
+      h += `<button class="lay" data-k="${l.key}" aria-pressed="${wanted.has(l.key)}"><span class="sw" style="background:${l.col}"></span><span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}</button>`;
+      if (l.sub) h += `<div class="sub" id="sub-${l.key}"${wanted.has(l.key) ? '' : ' hidden'}>${l.sub}</div>`;
+    }
+    h += '</div></section>';
   }
   const el = document.getElementById('layer-list'); el.innerHTML = h;
-  el.querySelectorAll('.lay').forEach(b => b.onclick = () => setLayer(b.dataset.k, !isOn(b.dataset.k)));
-  for (const l of LAYERS) if (saved ? saved.includes(l.key) : l.on) setLayer(l.key, true);
-})();
+  document.getElementById('layers-title').textContent = MODE === 'under' ? 'Underground layers' : 'Surface layers';
+  el.querySelectorAll('.lay').forEach(b => b.onclick = () => { setLayer(b.dataset.k, !isOn(b.dataset.k)); renderLayerPanel(); });
+  el.querySelectorAll('.grp-h').forEach(b => b.onclick = () => {
+    closedGroups.has(b.dataset.g) ? closedGroups.delete(b.dataset.g) : closedGroups.add(b.dataset.g);
+    localStorage.setItem(GROUPS_KEY, JSON.stringify([...closedGroups])); renderLayerPanel();
+  });
+}
+/** Switch between the surface and the moonrooms: swap base and layers, lock the view to the complex underground. */
+const views = {};
+function setMode(mode, fit = true) {
+  if (mode === MODE && Object.keys(views).length) return;
+  if (Object.keys(views).length) views[MODE] = [map.getCenter(), map.getZoom()];
+  for (const l of LAYERS) if (built[l.key] && map.hasLayer(built[l.key])) map.removeLayer(built[l.key]);
+  map.removeLayer(surfaceBase); map.removeLayer(underBase); map.closePopup();
+  MODE = mode;
+  const under = mode === 'under';
+  map.getContainer().classList.toggle('under', under);
+  map.options.minZoom = under ? 0 : -6;
+  map.setMaxBounds(null);
+  if (fit || !map._loaded) views[mode] ? map.setView(...views[mode], { animate: false }) : under ? map.fitBounds(PB, { animate: false, padding: [20, 20] }) : map.fitBounds(SURFACE_VIEW, { animate: false });
+  if (under) map.setMaxBounds(PB.pad(0.25));
+  (under ? underBase : surfaceBase).addTo(map);
+  for (const l of LAYERS) if (l.mode === mode && wanted.has(l.key)) layerOf(l.key).addTo(map);
+  views[mode] = views[mode] || [map.getCenter(), map.getZoom()];
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  document.getElementById('xy').textContent = under ? 'Underground: the moonrooms, floor at alt 37 m' : '';
+  history.replaceState(null, '', under ? '#underground' : location.pathname);
+  renderLayerPanel();
+}
+setMode(location.hash === '#underground' ? 'under' : 'surface');
 
-/** Switch layers on and fly to points: the "show" buttons in the guide call this. */
+/** Switch layers on and fly to points: the "show" buttons in the guide call this. "moonrooms" means the underground. */
 function show(keys, pts) {
-  for (const k of keys) if (k) setLayer(k, true);
-  if (pts && pts.length) map.flyToBounds(L.latLngBounds(pts.map(([x, z]) => P(x, z))).pad(0.15), { duration: 0.6, maxZoom: keys.includes('moonrooms') ? 3 : 1 });
+  const under = keys.some(k => k === 'moonrooms' || k.startsWith('u_'));
+  setMode(under ? 'under' : 'surface', !pts || !pts.length);
+  if (keys.some(k => /^u_l\d$/.test(k))) for (const c of D.cards) setLayer(`u_l${c.lvl}`, keys.includes(`u_l${c.lvl}`));
+  for (const k of keys) if (k && k !== 'moonrooms') setLayer(k, true);
+  renderLayerPanel();
+  if (pts && pts.length) map.flyToBounds(L.latLngBounds(pts.map(([x, z]) => P(x, z))).pad(0.15), { duration: 0.6, maxZoom: under ? 3 : 1 });
 }
 
-// ---------- popovers: guide (left) and layers (right) ----------
+// ---------- panels: guide (left) and layers (right), one at a time on narrow screens ----------
+const narrow = () => innerWidth <= 900;
 function setPop(id, open) {
   const el = document.getElementById(id), btn = document.getElementById(id + '-btn');
+  if (open && narrow()) for (const other of ['guide', 'layers']) if (other !== id) setPop(other, false);
   el.hidden = !open; btn.setAttribute('aria-expanded', open);
-  localStorage.setItem('moon.pop.' + id, open ? '1' : '0');
 }
-const narrow = () => innerWidth <= 700;
-for (const id of ['guide', 'layers']) {
-  document.getElementById(id + '-btn').onclick = () => { const open = document.getElementById(id).hidden; if (open && narrow()) setPop(id === 'guide' ? 'layers' : 'guide', false); setPop(id, open); };
-  const pref = localStorage.getItem('moon.pop.' + id);
-  setPop(id, pref ? pref === '1' && !narrow() : !narrow());
-}
+for (const id of ['guide', 'layers']) document.getElementById(id + '-btn').onclick = () => setPop(id, document.getElementById(id).hidden);
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => setPop(b.dataset.close, false));
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach(t => t.setAttribute('aria-selected', t === b));
@@ -217,11 +266,9 @@ document.querySelectorAll('#guide [data-show]').forEach(b => b.onclick = () => {
   show(b.dataset.show.split(','), pts);
   if (narrow()) setPop('guide', false);
 });
-document.querySelectorAll('#guide [data-x]').forEach(r => r.onclick = () => map.flyTo(P(+r.dataset.x, +r.dataset.z), 0.5, { duration: 0.6 }));
-document.getElementById('under-btn').onclick = () => {
-  const on = !isOn('moonrooms'); setLayer('moonrooms', on);
-  if (on) map.flyToBounds([P(...D.plan.bounds[0]), P(...D.plan.bounds[1])], { duration: 0.6 });
-};
+document.querySelectorAll('#guide [data-x]').forEach(r => r.onclick = () => { setMode('surface', false); map.flyTo(P(+r.dataset.x, +r.dataset.z), 0.5, { duration: 0.6 }); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+map.on('click', () => { if (narrow()) { setPop('guide', false); setPop('layers', false); } });
 
 // ---------- crash terminal decoder: each listed site has a fixed screen ----------
 document.getElementById('decode').onsubmit = e => {
@@ -232,7 +279,7 @@ document.getElementById('decode').onsubmit = e => {
   const hits = D.sites.map(s => [s, Math.hypot(s.screen[0] - a, s.screen[1] - b)]).sort((p, q) => p[1] - q[1]);
   const [s, d] = hits[0];
   out.innerHTML = d < 0.005 ? `That is <b>${s.n}</b>, ${gps(s.x, s.z)}.` : `No site shows exactly that; closest is <b>${s.n}</b> (${s.screen.map(v => v.toFixed(2)).join(' ')}).`;
-  setLayer('sites', true); map.flyTo(P(s.x, s.z), 0, { duration: 0.6 });
+  show(['sites'], []); map.flyTo(P(s.x, s.z), 0, { duration: 0.6 });
 };
 
 // ---------- search ----------
@@ -261,9 +308,10 @@ function go(it) {
   qr.classList.remove('on'); q.blur();
   if (gpsBox) map.removeLayer(gpsBox);
   if (it.gps) gpsBox = L.rectangle([P(it.x - 50, it.z - 50), P(it.x + 50, it.z + 50)], { color: '#ffeb3b', weight: 2, fillOpacity: 0.2, interactive: false }).addTo(map);
-  if (it.layer) setLayer(it.layer, true);
+  if (it.layer === 'moonrooms') return setMode('under');
+  setMode('surface', false);
   if (it.pts) return show([it.layer, 'dark'], it.pts);
-  map.flyTo(P(it.x, it.z), it.layer === 'moonrooms' ? 2 : 1, { duration: 0.6 });
+  map.flyTo(P(it.x, it.z), 1, { duration: 0.6 });
   if (!it.layer) L.popup().setLatLng(P(it.x, it.z)).setContent(nearbyHtml(it.n, it.x, it.z)).openOn(map);
 }
 q.oninput = renderResults;
@@ -296,14 +344,14 @@ function nearbyHtml(title, x, z, rad = 300) {
 
 // ---------- cursor readout, click, keys ----------
 const xy = document.getElementById('xy');
-map.on('mousemove', e => { const x = e.latlng.lng, z = e.latlng.lat, h = heightAt(x, z); xy.textContent = `${gps(x, z)} · x ${x.toFixed(0)} z ${z.toFixed(0)}${h != null ? ` · alt ${h.toFixed(0)} m` : ''}`; });
-map.on('click', e => { const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(gps(x, z), x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
+map.on('mousemove', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat, h = heightAt(x, z); xy.textContent = `${gps(x, z)} · x ${x.toFixed(0)} z ${z.toFixed(0)}${h != null ? ` · alt ${h.toFixed(0)} m` : ''}`; });
+map.on('click', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(gps(x, z), x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
 document.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'g') document.getElementById('guide-btn').click();
   else if (k === 'l') document.getElementById('layers-btn').click();
-  else if (k === 'u') document.getElementById('under-btn').click();
+  else if (k === 'u') setMode(MODE === 'under' ? 'surface' : 'under');
   else if (k === '/') { e.preventDefault(); q.focus(); }
   else if (k === 'escape') { setPop('guide', false); setPop('layers', false); map.closePopup(); }
 });

@@ -107,7 +107,8 @@ const cards = CARDS.map((c) => {
   const [gate, dist] = zone ? nearestGate(zone.x, zone.z) : [null, null];
   const ds = complex.filter((o) => o.c === `keycard_door${c.lvl}`);
   const near = zone ? null : [...new Set(pts.map(([x, z]) => nearestName(x, z)))].join(", ");
-  return { ...c, pts, zone, gate, dist, near, doors: ds.map((o) => [o.x, o.z]), high: ds.filter((o) => o.y > plan.floor + 4).length };
+  const rooms = plan.regions.filter((r: any) => r.need?.length === 1 && r.need[0] === c.lvl).length;
+  return { ...c, pts, zone, gate, dist, near, rooms, doors: ds.map((o) => [o.x, o.z]), high: ds.filter((o) => o.y > plan.floor + 4).length };
 });
 
 /** Room labels for the floor plan: wings by row, connectors and arrival rooms by segment, the LTV1 hall. */
