@@ -37,9 +37,6 @@ const label = (x, z, cls, html, anchor) => L.marker(P(x, z), { icon: L.divIcon({
  * room tints). Every other category gets a grey tone here, so its glyph or shape tells it apart and the cards stand out.
  */
 const TONE = { hi: '#ffffff', mid: '#c8c8c8', low: '#8f8f8f', dim: '#5f5f5f' };
-const CAT_TONE = { oxygen: TONE.hi, water: TONE.hi, terminal: TONE.hi, sealed: TONE.hi, hab: TONE.mid, firepoint: TONE.mid, medhab: TONE.mid, greenhouse: TONE.mid,
-  loot_weapons: TONE.hi, loot_clothes: TONE.mid, loot_tools: TONE.low, crate: TONE.dim, garage: TONE.hi, rooms: TONE.mid, lifepod: TONE.low, fuel: TONE.dim, vehicle: '#3a3a3a' };
-for (const [k, c] of Object.entries(D.cats)) if (CAT_TONE[k]) c.color = CAT_TONE[k];
 const dot = (x, z, col, r = 4.5) => L.circleMarker(P(x, z), { radius: r, color: '#000', weight: 1, fillColor: col, fillOpacity: 0.95 });
 
 // ---------- layer registry: mode, group, key, label, swatch colour, count, default, builder ----------
