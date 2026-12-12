@@ -93,7 +93,7 @@
 /* Section + label vocabulary — the HUD eyebrow label. */
 .talos-eyebrow {
   font-family: var(--talos-font-display);
-  font-size: 0.7rem;
+  font-size: calc(0.7rem * var(--talos-type-scale));
   font-weight: 300;
   text-transform: uppercase;
   letter-spacing: var(--talos-tracking-hud);

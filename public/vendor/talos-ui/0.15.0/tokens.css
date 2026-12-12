@@ -183,14 +183,19 @@
   --talos-space-8: 3rem;
 
   /* --- Type scale ------------------------------------------------------- */
-  --talos-text-2xs: 0.625rem;
-  --talos-text-xs: 0.7rem;
-  --talos-text-sm: 0.8rem;
-  --talos-text-base: 0.9rem;
-  --talos-text-md: 1rem;
-  --talos-text-lg: 1.25rem;
-  --talos-text-xl: 1.75rem;
-  --talos-text-2xl: 2.5rem;
+  /* Every text size, the steps below and the sizes components set
+     themselves, is its rem value times --talos-type-scale (1.1: the steps
+     read 10% larger than their rem values; body text at base is 15.84px).
+     An app tunes all type at once by setting it on :root. */
+  --talos-type-scale: 1.1;
+  --talos-text-2xs: calc(0.625rem * var(--talos-type-scale));
+  --talos-text-xs: calc(0.7rem * var(--talos-type-scale));
+  --talos-text-sm: calc(0.8rem * var(--talos-type-scale));
+  --talos-text-base: calc(0.9rem * var(--talos-type-scale));
+  --talos-text-md: calc(1rem * var(--talos-type-scale));
+  --talos-text-lg: calc(1.25rem * var(--talos-type-scale));
+  --talos-text-xl: calc(1.75rem * var(--talos-type-scale));
+  --talos-text-2xl: calc(2.5rem * var(--talos-type-scale));
 
   /* --- z-index ladder --------------------------------------------------- */
   --talos-z-sticky: 100;

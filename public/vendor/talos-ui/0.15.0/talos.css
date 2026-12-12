@@ -83,6 +83,12 @@
     color-scheme: dark;
     scrollbar-color: var(--talos-scrollbar-thumb) var(--talos-scrollbar-track);
   }
+  /* Body text at the scale's base step, so an app's reading text starts at
+     --talos-text-base rather than a smaller step it picks itself. Zero
+     specificity in the base layer: any app rule on body wins. */
+  :where(body) {
+    font-size: var(--talos-text-base);
+  }
   :where(html, html *) {
     scrollbar-width: thin;
   }
@@ -441,7 +447,7 @@
   /* default size = md; heights follow the control scale (and density) */
   height: var(--talos-control-h-md);
   padding-inline: 1.25rem;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--talos-type-scale));
 
   cursor: pointer;
   /* The engine paints --_fill as background-color and --_edge as border-color,
@@ -484,8 +490,8 @@
 
 /* Sizes. */
 .talos-button--xs { height: 1.75rem; padding-inline: 0.7rem; font-size: var(--talos-text-2xs); gap: 0.3rem; }
-.talos-button--sm { height: var(--talos-control-h-sm); padding-inline: 1rem; font-size: 0.7rem; gap: 0.375rem; }
-.talos-button--lg { height: var(--talos-control-h-lg); padding-inline: 2rem; font-size: 0.875rem; }
+.talos-button--sm { height: var(--talos-control-h-sm); padding-inline: 1rem; font-size: calc(0.7rem * var(--talos-type-scale)); gap: 0.375rem; }
+.talos-button--lg { height: var(--talos-control-h-lg); padding-inline: 2rem; font-size: calc(0.875rem * var(--talos-type-scale)); }
 
 /* Variants — edge/fill set the emphasis (monochrome). */
 .talos-button--secondary { --_edge: var(--talos-edge-default); --_ink: hsl(var(--talos-foreground-hsl) / 0.8); }
@@ -669,7 +675,7 @@ a.glass-panel .glass-panel-content { text-decoration: none; color: inherit; }
    talos-layout.css). */
 .talos-slug {
   font-family: var(--talos-font-display);
-  font-size: 0.68rem;
+  font-size: calc(0.68rem * var(--talos-type-scale));
   letter-spacing: var(--talos-tracking-hud-tight);
   color: var(--talos-text-tertiary);
   font-variant-numeric: tabular-nums;

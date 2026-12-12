@@ -18,18 +18,18 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="preload" href="vendor/talos-ui/0.14.1/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos.css">
-<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-layout.css">
-<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-forms.css">
-<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-nav.css">
-<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-data.css">
+<link rel="preload" href="vendor/talos-ui/0.15.0/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/talos-ui/0.15.0/talos.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.15.0/talos-layout.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.15.0/talos-forms.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.15.0/talos-nav.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.15.0/talos-data.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://moon.shelfwood.co/#site","url":"https://moon.shelfwood.co/","name":"The Moon DayZ Map","inLanguage":"en"},{"@type":"Map","@id":"https://moon.shelfwood.co/#map","url":"https://moon.shelfwood.co/","name":"The Moon DayZ Map: Keycards, Moonrooms Floor Plan & Guide","mapType":"https://schema.org/VenueMap","description":"Interactive map of The Moon DayZ mod: keycard locations, the underground moonrooms floor plan, portal gates, crash terminals, oxygen stations and a progression guide.","image":"https://moon.shelfwood.co/og.jpg","isPartOf":{"@id":"https://moon.shelfwood.co/#site"},"dateModified":"2026-12-12","about":{"@type":"VideoGame","name":"DayZ","gamePlatform":["PC","PlayStation","Xbox"]}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I get into the underground complex (moonrooms) on The Moon?","acceptedAnswer":{"@type":"Answer","text":"Wait at a portal gate for the dust storm, which comes once per restart 2 to 3 hours after start. When the storm front passes over the gate it spins up for 1 minute and then teleports for 2 minutes: walk into the beam from the front and you land in that gate's arrival room."}},{"@type":"Question","name":"Where are the keycards on The Moon DayZ map?","acceptedAnswer":{"@type":"Answer","text":"Marginis (L1, yellow): dark zone 1 at GPS 004 045. Crisium (L2, red): dark zone 2 at GPS 041 021. Imbrium (L3, green): dark zone 3 at GPS 041 079. Vaporum (L4, blue): outside the dark zones, near Antigone, Blind Fall, Pioneer's Gate."}},{"@type":"Question","name":"What do the crash terminal numbers mean?","acceptedAnswer":{"@type":"Answer","text":"Each listed crash site has a fixed terminal screen with two numbers under CONTACT. Enter them on the map to find the site. Dashes mean the wreck is more than 75 m from every listed site, NO PERSISTENT RETURN means nothing within 1500 m."}},{"@type":"Question","name":"How do I fly the LTV1 Selene?","acceptedAnswer":{"@type":"Answer","text":"Open a blue Vaporum door into the LTV1 hall, fit a Sealed Power Cell and fill the four Regolith Hoppers with consolidated regolith (3 each). A full load lasts about 50 minutes of hover. Fly out through the vertical tunnel."}},{"@type":"Question","name":"How do I refill oxygen on The Moon?","acceptedAnswer":{"@type":"Answer","text":"Refill O2 canisters and tanks at one of the 20 oxygen stations. A pack holds 1200 O2 and drains 1 per second, about 20 minutes. A burning electrolyzer in a hab gives you air without the suit."}}]}]}</script>
-<style>/* Site layer over talos-ui 0.14.1 (vendor/talos-ui): only what the package has no class for. The accent is set to
+<style>/* Site layer over talos-ui 0.15.0 (vendor/talos-ui): only what the package has no class for. The accent is set to
    white so every talos selected state (switch, tab tick, pressed button) stays monochrome; hue on this page is
    reserved for the keycard levels, which are game semantics. */
 :root{--talos-accent-hsl:0 0% 100%;--bar:56px;--halo:0 0 2px #000,0 0 4px #000,0 0 6px #000c}
-html,body{height:100%;margin:0;background:var(--talos-background);color:var(--talos-text-primary);font:var(--talos-text-sm)/1.5 var(--talos-font-body)}
+html,body{height:100%;margin:0;background:var(--talos-background);color:var(--talos-text-primary);font:var(--talos-text-base)/1.5 var(--talos-font-body)}
 b{font-weight:600;color:var(--talos-foreground)}
 
 /* app bar: title, search, surface/underground switch, the two panel toggles */
