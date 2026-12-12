@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Moon DayZ Map: Keycards, Moonrooms Floor Plan &amp; Guide</title>
+<meta name="description" content="Interactive map of The Moon DayZ mod: keycard locations, the underground moonrooms floor plan, portal gates, crash terminals, oxygen stations and a progression guide, read from the mod files.">
+<link rel="canonical" href="https://moon.shelfwood.co/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="The Moon DayZ Map">
+<meta property="og:title" content="The Moon DayZ Map: Keycards, Moonrooms Floor Plan &amp; Guide">
+<meta property="og:description" content="Keycard locations, the underground moonrooms floor plan, portal gates, crash terminals and oxygen stations for The Moon DayZ mod.">
+<meta property="og:url" content="https://moon.shelfwood.co/">
+<meta property="og:image" content="https://moon.shelfwood.co/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Moon DayZ map with the moonrooms floor plan">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script type="application/ld+json">/*__JSONLD__*/</script>
+<style>/*__CSS__*/</style>
+</head><body>
+<header id="bar">
+  <h1><a href="/" title="The Moon DayZ map">The Moon <span>DayZ map</span></a></h1>
+  <div id="find"><input id="q" type="search" placeholder="Settlement, GPS 027 056, or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
+  <button id="guide-btn" class="tb" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide</button>
+  <button id="under-btn" class="tb" aria-pressed="false" title="Underground floor plan (U)">Underground</button>
+  <button id="layers-btn" class="tb" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers</button>
+</header>
+<main>
+<div id="map" role="application" aria-label="Interactive map of The Moon"></div>
+<aside id="guide" class="pop" hidden aria-label="Guide">
+  <div class="pop-head"><nav id="tabs" role="tablist"><button role="tab" data-p="quest" aria-selected="true">Progression</button><button role="tab" data-p="cards">Keycards &amp; complex</button><button role="tab" data-p="term">Crash sites</button><button role="tab" data-p="about">About</button></nav><button class="x" data-close="guide" aria-label="Close guide">×</button></div>
+  <article id="quest" class="pane on"><h2>Progression on The Moon</h2>/*__QUEST__*/</article>
+  <article id="cards" class="pane"><h2>Keycards and the moonrooms</h2>/*__CARDS__*/</article>
+  <article id="term" class="pane"><h2>Crash terminals and sites</h2>/*__TERM__*/</article>
+  <article id="about" class="pane"><h2>About this map</h2>/*__ABOUT__*/</article>
+</aside>
+<aside id="layers" class="pop" aria-label="Layers and legend">
+  <div class="pop-head"><h2>Layers</h2><button class="x" data-close="layers" aria-label="Close layers">×</button></div>
+  <div id="layer-list"></div>
+</aside>
+<div id="xy" aria-live="off"></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="contours.js" onerror="window.CONTOURS=null"></script>
+<script src="height.js" onerror="window.HEIGHT=null"></script>
+<script src="buildings.js" onerror="window.BUILDINGS=null"></script>
+<script>const D = /*__DATA__*/null;
+/*__JS__*/</script>
+</body></html>
