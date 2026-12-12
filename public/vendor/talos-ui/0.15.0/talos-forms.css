@@ -30,7 +30,7 @@
    -------------------------------------------------------------------------- */
 .talos-label {
   font-family: var(--talos-font-display);
-  font-size: 0.62rem;
+  font-size: calc(0.62rem * var(--talos-type-scale));
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: var(--talos-tracking-hud);
@@ -168,7 +168,7 @@
 .talos-fieldset > legend,
 .talos-fieldset__legend {
   font-family: var(--talos-font-display);
-  font-size: 0.62rem;
+  font-size: calc(0.62rem * var(--talos-type-scale));
   text-transform: uppercase;
   letter-spacing: var(--talos-tracking-hud);
   color: var(--talos-text-secondary);
