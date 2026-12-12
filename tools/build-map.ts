@@ -85,19 +85,14 @@ const extras = {
   contours: opt("public/contours.json"),
   height: opt("public/height.json") ? await Bun.file("public/height.json").json() : null,
 };
-// inferred spawn areas: settlements with no placed loot spawner within 600 m and more than 2 km from every dark zone
-const LOOT = ["loot_weapons", "loot_clothes", "loot_tools"];
-const spawnGuess = names.filter((n: any) =>
-  LOOT.every((k) => cats[k].pts.every(([x, z]) => Math.hypot(x - n.x, z - n.z) > 600)) &&
-  dark.every((d: any) => Math.hypot(d.x - n.x, d.z - n.z) - d.r > 2000)).map((n: any) => n.n);
 const ltvSrc = await Bun.file("unpacked/moonltv1.pbo/scripts/5_Mission/LTV1Spawner.c").text();
 const ltvNum = (k: string) => +ltvSrc.match(new RegExp(`${k}\\s*=\\s*([\\d.]+)`))![1];
 const [lx, ly, lz] = ltvSrc.match(/SPAWN_POS\s*=\s*"([\d.]+) ([\d.]+) ([\d.]+)"/)!.slice(1).map(Number);
 const ltv1 = { x: lx, y: ly, z: lz, max: ltvNum("MAX_LTV1") };
-const data = { size: SIZE, names, sites, dark, gates, cats, structs, complex, terms, extras, spawnGuess, plumes, ltv1, bounds: { min: 300, max: 9700 } };
+const data = { size: SIZE, names, sites, dark, gates, cats, structs, complex, terms, extras, plumes, ltv1, bounds: { min: 300, max: 9700 } };
 const TILES = `bases['Satellite (sharp tiles)'] = L.tileLayer('tiles/{z}/{x}/{y}.jpg', { tileSize: 256, zoomOffset: 6, minNativeZoom: -6, maxNativeZoom: 0, minZoom: -6, maxZoom: 3, bounds: B, noWrap: true });`;
 const html = (await Bun.file(new URL("./map.template.html", import.meta.url).pathname).text())
   .replace("/*__DATA__*/null", JSON.stringify(data)).replace("/*__TILES__*/", extras.tiles ? TILES : "");
 await Bun.write("public/index.html", html);
 const counts = Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, v.pts.length]));
-console.log(JSON.stringify({ spawnGuess, names: names.length, sites: sites.length, dark: dark.length, gates: gates.length, complex: complex.length, terms, counts, extras: Object.fromEntries(Object.entries(extras).map(([k, v]) => [k, !!v])), bytes: html.length }));
+console.log(JSON.stringify({ names: names.length, sites: sites.length, dark: dark.length, gates: gates.length, complex: complex.length, terms, counts, extras: Object.fromEntries(Object.entries(extras).map(([k, v]) => [k, !!v])), bytes: html.length }));

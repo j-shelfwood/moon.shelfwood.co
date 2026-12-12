@@ -183,13 +183,6 @@ for (const d of D.dark) {
 }
 reg('dark', `Dark zones (${D.dark.length})`, dark, true);
 
-const spawns = L.layerGroup();
-for (const n of D.names.filter(n => D.spawnGuess.includes(n.n))) {
-  L.circle(P(n.x, n.z), { radius: 350, color: '#69f0ae', weight: 2, dashArray: '6 4', fillOpacity: 0.08 })
-    .bindPopup(`<b>Inferred spawn area: ${n.n}</b><br>${pos(n.x, n.z)}<br>No placed loot spawners within 600 m and more than 2 km from every dark zone. A guess from client data: real spawn points live in the server's cfgplayerspawnpoints.xml.`).addTo(spawns);
-}
-reg('spawns', `<span class="sw" style="background:#69f0ae"></span>Inferred spawn areas (${D.spawnGuess.length}, guess)`, spawns, true);
-
 const bound = L.rectangle([[D.bounds.min, D.bounds.min], [D.bounds.max, D.bounds.max]], { color: '#ff5252', weight: 1, dashArray: '4 6', fill: false, interactive: false });
 reg('bound', 'Map boundary (damage outside 300 to 9700 m)', L.layerGroup([bound]), true);
 
