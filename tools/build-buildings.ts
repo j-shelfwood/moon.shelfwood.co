@@ -1,7 +1,8 @@
 // Writes public/buildings.js: a rotated footprint for every placed structure in moon.wrp, from objects.tsv (position
-// plus the x/z parts of the aside and dir axes) and bbox.tsv (model bounding box, model space). A corner (lx, lz) lands
-// at x + ax*lx + dx*lz, z + az*lx + dz*lz. Rocks, mud decals, terrain masks, ivy and cables are skipped, and so is
-// anything under 2 m². Each model entry is "model|enterable|height in m|label". Coordinates are stored as decimetre integers to keep the file small.
+// plus the x/z parts of the aside, up and dir axes) and bbox.tsv (model bounding box, model space). The footprint spans
+// the two model axes that lie most horizontal: aside and dir for upright objects, up and one of them for objects tipped
+// on their side (megaframes, crater supports). Rocks, mud decals, terrain masks, ivy and cables are skipped, and so is
+// anything under 2 m². Each model entry is "model|enterable|placed height in m|label", one per model and height (scale and tilt change it). Coordinates are stored as decimetre integers to keep the file small.
 // Usage: bun tools/build-buildings.ts
 const SKIP = /moon_round|rocks\\|moonmud|terrainmask|moon_ivy|mooncable|\\veg\\/;
 const ENTERABLE = /\\(land_hab|hab_online|hab_large|medhab|hab2story|legacy_modules|lm_|moon_garage|sheds\\|shed_|land_domepartial|bunker|mooncomplex|moonpartments|moonrooms|underground|globe_storage|midgard|squat_building)/;
@@ -16,7 +17,7 @@ const LABELS: Record<string, string> = {
   jumbo_tank: "Jumbo tank", supplytank_base: "Supply tank", supplytank_top: "Supply tank", fueltank: "Fuel tank", tank_large: "Large tank",
   midtank: "Tank", land_antenna_large1: "Antenna", land_antenna_large2: "Antenna", antenna_blocky: "Block antenna",
   tower_antennadome: "Antenna dome tower", towerstairs_bottom: "Stair tower", towerstairs_top: "Stair tower", towerstairs_topalt: "Stair tower",
-  support_vertical: "Crater support pillar", craterwall: "Crater wall", largewall_support1: "Wall support", megaframe: "Megaframe",
+  support_vertical: "Crater support (scaffolding beam)", ms_supportanchor: "Support anchor", craterwall: "Crater wall", largewall_support1: "Wall support", megaframe: "Megaframe (scaffolding)",
   cf4_rocket: "CF4 rocket", luna16: "Luna 16 lander", lander_international: "Lander", lifepod: "Lifepod", lifepod_crashed: "Crashed lifepod",
   lifepod_crashed2: "Crashed lifepod", lifepod_crashed3: "Crashed lifepod", radiator_structure: "Radiator", sca: "SCA unit",
   moon_greenhouse: "Greenhouse", radardish: "Radar dish", crane: "Crane", tram: "Tram", spiderpost: "Spider post", extractor: "Extractor",
@@ -32,21 +33,26 @@ const models: string[] = [], index = new Map<string, number>(), f: number[] = []
 let kept = 0, small = 0, nobox = 0;
 for (const l of (await Bun.file("objects.tsv").text()).split("\n").slice(1)) {
   if (!l) continue;
-  const [, model, xs, , zs, axs, azs, dxs, dzs] = l.split("\t");
+  const [, model, xs, , zs, axs, azs, dxs, dzs, uxs, uzs, ays, uys, dys] = l.split("\t");
   const m = model.toLowerCase();
   if (SKIP.test(m)) continue;
   const b = bbox.get(m); if (!b) { nobox++; continue; }
-  const [minx, miny, minz, maxx, maxy, maxz] = b, x = +xs, z = +zs, ax = +axs, az = +azs, dx = +dxs, dz = +dzs;
-  const area = (maxx - minx) * (maxz - minz) * Math.hypot(ax, az) * Math.hypot(dx, dz);
+  const [minx, miny, minz, maxx, maxy, maxz] = b;
+  const [p, q, r] = [[+axs, +azs, minx, maxx], [+uxs, +uzs, miny, maxy], [+dxs, +dzs, minz, maxz]]
+    .sort((s, t) => Math.hypot(t[0], t[1]) * (t[3] - t[2]) - Math.hypot(s[0], s[1]) * (s[3] - s[2]));
+  const x = +xs + (r[0] * (r[2] + r[3])) / 2, z = +zs + (r[1] * (r[2] + r[3])) / 2;
+  const area = Math.abs(p[0] * q[1] - p[1] * q[0]) * (p[3] - p[2]) * (q[3] - q[2]);
   if (area < 2) { small++; continue; }
-  if (!index.has(m)) {
-    index.set(m, models.length);
+  const h = Math.round(Math.abs(+ays) * (maxx - minx) + Math.abs(+uys) * (maxy - miny) + Math.abs(+dys) * (maxz - minz));
+  const key = `${m}|${h}`;
+  if (!index.has(key)) {
+    index.set(key, models.length);
     const id = m.split("\\").pop()!.replace(".p3d", "");
-    models.push([id, ENTERABLE.test(m) ? 1 : 0, Math.round(maxy - miny), label(id)].join("|"));
+    models.push([id, ENTERABLE.test(m) ? 1 : 0, h, label(id)].join("|"));
   }
-  f.push(index.get(m)!);
-  for (const [lx, lz] of [[minx, minz], [maxx, minz], [maxx, maxz], [minx, maxz]])
-    f.push(Math.round((x + ax * lx + dx * lz) * 10), Math.round((z + az * lx + dz * lz) * 10));
+  f.push(index.get(key)!);
+  for (const [lp, lq] of [[p[2], q[2]], [p[3], q[2]], [p[3], q[3]], [p[2], q[3]]])
+    f.push(Math.round((x + p[0] * lp + q[0] * lq) * 10), Math.round((z + p[1] * lp + q[1] * lq) * 10));
   kept++;
 }
 await Bun.write("public/buildings.js", `window.BUILDINGS=${JSON.stringify({ models, f })};`);
