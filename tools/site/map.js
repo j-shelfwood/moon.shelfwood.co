@@ -204,17 +204,18 @@ defU('Getting around', 'u_names', 'Room names', '#b0bec5', null, true, () => L.l
 const UNDER_LEGEND = `<div class="legend"><div><span class="lg" style="background:#d6dee2;border-color:#d6dee2"></span>wall</div><div><span class="lg" style="background:#78848c;border-color:#78848c"></span>ordinary door</div><div><span class="lg" style="background:#ffd600;border-color:#000"></span>keycard door, in its card colour</div><div><span class="lg" style="background:#ffd60070;border-color:#ffd600"></span>tinted room: opened by that card</div><div class="note">Cut 1.2 m above the floor. The corridors are open from every arrival room; each keycard door leads into one locked room.</div></div>`;
 
 // ---------- layer state, modes and the panel ----------
-const STATE_KEY = 'moon.layers.v3', GROUPS_KEY = 'moon.groups.v1';
+/** Saved layer choices record which layers existed at the time, so a layer added later starts at its default. */
+const STATE_KEY = 'moon.layers.v4', GROUPS_KEY = 'moon.groups.v1';
 const saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
 const closedGroups = new Set(JSON.parse(localStorage.getItem(GROUPS_KEY) || '["Loot","Other structures"]'));
-const wanted = new Set(saved || LAYERS.filter(l => l.on).map(l => l.key));
+const wanted = new Set(LAYERS.filter(l => saved && saved.known.includes(l.key) ? saved.on.includes(l.key) : l.on).map(l => l.key));
 const built = {};
 const layerOf = k => built[k] || (built[k] = LAYERS.find(l => l.key === k).build());
 const isOn = k => built[k] && map.hasLayer(built[k]);
 function setLayer(k, on) {
   const l = LAYERS.find(l => l.key === k); if (!l) return;
   on ? wanted.add(k) : wanted.delete(k);
-  localStorage.setItem(STATE_KEY, JSON.stringify([...wanted]));
+  localStorage.setItem(STATE_KEY, JSON.stringify({ on: [...wanted], known: LAYERS.map(l => l.key) }));
   if (l.mode !== MODE) return;
   if (on && !isOn(k)) layerOf(k).addTo(map);
   if (!on && isOn(k)) map.removeLayer(built[k]);
