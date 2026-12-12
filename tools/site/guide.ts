@@ -12,7 +12,7 @@ export function gps(x: number, z: number) {
 }
 
 function show(label: string, layers: string[], pts: Pt[] = []) {
-  return `<button class="go" data-show="${layers.join(",")}" data-pts="${pts.map(([x, z]) => `${Math.round(x)},${Math.round(z)}`).join(";")}">${label}</button>`;
+  return `<button class="go talos-button talos-button--xs talos-button--secondary" data-show="${layers.join(",")}" data-pts="${pts.map(([x, z]) => `${Math.round(x)},${Math.round(z)}`).join(";")}">${label}</button>`;
 }
 
 const sw = (c: string) => `<span class="sw" style="background:${c}"></span>`;
@@ -111,7 +111,7 @@ export function renderGuide(D: any) {
     const where = c.zone
       ? `${c.pts.length} spawners inside dark zone ${c.zone.n.replace("zone_0", "")} (${gps(c.zone.x, c.zone.z)})`
       : `${c.pts.length} spawners outside the dark zones, near ${c.near}`;
-    cards += `<section class="card" style="--c:${c.col}"><h3>${sw(c.col)}L${c.lvl} ${c.name} <span class="note">${c.colour}</span></h3><dl>
+    cards += `<section class="card" style="--c:${c.col}"><h3>${sw(c.col)}L${c.lvl} ${c.name} <span class="note">${c.colour}</span></h3><dl class="talos-dl">
       <dt>Cards</dt><dd>${where}</dd>
       <dt>Gate</dt><dd>${g ? `${gateName(c.gate)}, ${Math.round(c.dist)} m from the zone (${gps(g.x, g.z)})` : "the one nearest the spawner you loot"}</dd>
       <dt>Doors</dt><dd>${c.doors.length} in the moonrooms${c.lvl === 4 ? ", both into the <b>LTV1 hall</b>" : ""}${c.high ? `; ${c.high} of them sit above the corridor ceiling and look unreachable` : ""}</dd></dl>
@@ -130,17 +130,17 @@ export function renderGuide(D: any) {
   ])}</section>`;
 
   let term = `<p class="lede">Each listed site has its own fixed terminal screen. Type the two large numbers under <b>CONTACT</b>.</p>
-    <form id="decode" class="row"><input id="fa" inputmode="decimal" placeholder="0.27" aria-label="First number"><input id="fb" inputmode="decimal" placeholder="0.66" aria-label="Second number"><button class="go">Find</button></form><div id="decr" class="note"></div>
+    <form id="decode" class="row"><input id="fa" class="talos-input talos-input--sm" inputmode="decimal" placeholder="0.27" aria-label="First number"><input id="fb" class="talos-input talos-input--sm" inputmode="decimal" placeholder="0.66" aria-label="Second number"><button class="talos-button talos-button--sm">Find</button></form><div id="decr" class="note"></div>
     <h3>Site screens</h3><div class="thumbs">`;
   for (const s of D.sites) term += `<figure data-x="${s.x}" data-z="${s.z}"><img src="${s.img}" alt="Terminal screen for crash ${s.n}: ${s.screen.join(" ")}" loading="lazy" width="256" height="512"><figcaption>${s.n}: <b>${s.screen.map((v: number) => v.toFixed(2)).join(" ")}</b></figcaption></figure>`;
-  term += `</div><h3>Terminals</h3><table class="k">`;
+  term += `</div><h3>Terminals</h3><table class="k talos-table talos-table--dense">`;
   D.terms.forEach((t: any, i: number) => (term += `<tr data-x="${t.x}" data-z="${t.z}"><td>T${i + 1} · ${gps(t.x, t.z)}</td><td>${t.sites.length ? t.sites.join(", ") : '<span class="note">no listed site in range</span>'}</td></tr>`));
   term += `</table><p class="note">The terminal refreshes every 2 s while you are within 300 m. The screen numbers are roughly x/10240 and (10240 − z)/10240, but the second reads up to 0.02 high.</p>`;
 
   const about = `<h3>What this is</h3><p>An interactive map and progression guide for <b>The Moon</b>, a DayZ terrain mod by BATTLESQUATCH (Steam Workshop 3853328683). Everything is read from the mod's client files, build of 2026-12-09: moon.wrp (objects, elevation), the world config, the moonrooms segment models (floor plan), CfgMoonCrashSites, CfgMoonDarkZones and the scripts MoonPortalSpawner, MoonPlumeExits, MoonDustStorm, MoonKeycardDoor, MoonRoomsReset, LTV1Spawner, MoonfallTrigger and the cradle, electrolyzer and hab scripts.</p>
     <h3>Not in the client</h3><p>Loot tables (what spawners drop), player spawn points, vehicle spawns and live wreck positions. Those live in the server mission, and a server can change the event timings quoted here.</p>
     <h3>Coordinates</h3><p>Positions read like the in-game GPS: <b>XXX ZZZ</b> in 100 m cells, first number from the west, second from the north. Type a reading in the search box to jump to its cell. Click the map for the reading (copied to the clipboard), altitude and what is nearby.</p>
-    <h3>Keys</h3><p><kbd>G</kbd> guide · <kbd>L</kbd> layers · <kbd>U</kbd> underground · <kbd>/</kbd> search · <kbd>Esc</kbd> close</p>`;
+    <h3>Keys</h3><p><kbd class="talos-kbd">G</kbd> guide · <kbd class="talos-kbd">L</kbd> layers · <kbd class="talos-kbd">U</kbd> underground · <kbd class="talos-kbd">/</kbd> search · <kbd class="talos-kbd">Esc</kbd> close</p>`;
 
   return { quest, cards, term, about };
 }

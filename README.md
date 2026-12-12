@@ -12,6 +12,9 @@ the underground complex and loot spawner props. Coordinates read like the in-gam
   `uv run --with pillow python3 -I tools/complex-plan.py <dir> public/complex.png public/complex.json` (cuts each segment
   model 1.2 m above its floor; `tools/p3d-lods.py` reads ODOL v56 faces, positions and named selections).
   The build needs the mod's PBOs unpacked into `raw/`, `unpacked/` and `cfg/`, which stay out of the repo.
+- The UI is built on talos-ui (`@j_shelfwood/talos-ui`), vendored at a pinned version in `public/vendor/talos-ui/<version>/`
+  (the CSS modules the page links plus the Oxanium fonts, copied from the npm tarball). `style.css` holds only what talos
+  has no class for. Chrome is monochrome; colour on the map is kept for the keycard levels.
 - Locally the site is served by Valet at http://moon.shelfwood.co.test.
 
 Not in the client and therefore not on the map: loot tables, player spawn points, vehicle spawns and live wreck

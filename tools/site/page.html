@@ -5,7 +5,7 @@
 <meta name="description" content="Interactive map of The Moon DayZ mod: keycard locations, the underground moonrooms floor plan, portal gates, crash terminals, oxygen stations and a progression guide, read from the mod files.">
 <link rel="canonical" href="https://moon.shelfwood.co/">
 <meta name="robots" content="index,follow,max-image-preview:large">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The Moon DayZ Map">
@@ -18,29 +18,35 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preload" href="vendor/talos-ui/0.14.1/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-layout.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-forms.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-nav.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-data.css">
 <script type="application/ld+json">/*__JSONLD__*/</script>
 <style>/*__CSS__*/</style>
 </head><body>
 <header id="bar">
-  <h1><a href="/" title="The Moon DayZ map">The Moon <span>DayZ map</span></a></h1>
-  <div id="find"><input id="q" type="search" placeholder="Search a settlement, GPS 027 056 or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
-  <div class="seg" role="group" aria-label="Map level"><button data-mode="surface" aria-pressed="true" title="Surface map">Surface</button><button data-mode="under" aria-pressed="false" title="Underground moonrooms floor plan (U)">Underground</button></div>
-  <div class="acts"><button id="guide-btn" class="tb" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide</button><button id="layers-btn" class="tb" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers</button></div>
+  <h1 class="talos-hud"><a href="/" title="The Moon DayZ map">The Moon <span>DayZ map</span></a></h1>
+  <div id="find" class="talos-search"><span class="talos-search__icon" aria-hidden="true"></span><input id="q" class="talos-input talos-input--sm" type="search" placeholder="Place, GPS 027 056 or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
+  <div class="talos-tabs talos-tabs--segmented" role="group" aria-label="Map level"><button class="talos-tab" data-mode="surface" aria-current="true" title="Surface map (U)">Surface</button><button class="talos-tab" data-mode="under" aria-current="false" title="Underground moonrooms floor plan (U)">Underground</button></div>
+  <div class="acts"><button id="guide-btn" class="talos-button talos-button--sm talos-button--ghost" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide <kbd class="talos-kbd">G</kbd></button><button id="layers-btn" class="talos-button talos-button--sm talos-button--ghost" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers <kbd class="talos-kbd">L</kbd></button></div>
 </header>
 <main>
 <div id="map" role="application" aria-label="Interactive map of The Moon"></div>
-<aside id="guide" class="pop" hidden aria-label="Guide">
-  <div class="pop-head"><nav id="tabs" role="tablist"><button role="tab" data-p="quest" aria-selected="true">Progression</button><button role="tab" data-p="cards">Keycards &amp; complex</button><button role="tab" data-p="term">Crash sites</button><button role="tab" data-p="about">About</button></nav><button class="x" data-close="guide" aria-label="Close guide">×</button></div>
+<aside id="guide" class="pop glass-panel" hidden aria-label="Guide"><div class="glass-panel-content">
+  <div class="pop-head"><nav id="tabs" class="talos-tabs" role="tablist"><button class="talos-tab" role="tab" data-p="quest" aria-selected="true">Progression</button><button class="talos-tab" role="tab" data-p="cards" aria-selected="false">Keycards &amp; complex</button><button class="talos-tab" role="tab" data-p="term" aria-selected="false">Crash sites</button><button class="talos-tab" role="tab" data-p="about" aria-selected="false">About</button></nav><button class="x talos-button talos-button--xs talos-button--ghost" data-close="guide" aria-label="Close guide">×</button></div>
   <article id="quest" class="pane on"><h2>Progression on The Moon</h2>/*__QUEST__*/</article>
   <article id="cards" class="pane"><h2>Keycards and the moonrooms</h2>/*__CARDS__*/</article>
   <article id="term" class="pane"><h2>Crash terminals and sites</h2>/*__TERM__*/</article>
   <article id="about" class="pane"><h2>About this map</h2>/*__ABOUT__*/</article>
-</aside>
-<aside id="layers" class="pop" hidden aria-label="Layers and legend">
-  <div class="pop-head"><h2 id="layers-title">Layers</h2><button class="x" data-close="layers" aria-label="Close layers">×</button></div>
+</div></aside>
+<aside id="layers" class="pop glass-panel" hidden aria-label="Layers and legend"><div class="glass-panel-content">
+  <div class="pop-head"><h2 id="layers-title" class="talos-eyebrow">Layers</h2><button class="x talos-button talos-button--xs talos-button--ghost" data-close="layers" aria-label="Close layers">×</button></div>
   <div id="layer-list"></div>
-</aside>
-<div id="xy" aria-live="off"></div>
+</div></aside>
+<div id="xy" class="talos-chamfer talos-chamfer--sm" aria-live="off"></div>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="contours.js" onerror="window.CONTOURS=null"></script>

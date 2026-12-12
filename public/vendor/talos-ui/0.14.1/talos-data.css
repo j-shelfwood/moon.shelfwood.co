@@ -1,0 +1,691 @@
+/* ============================================================================
+   @j_shelfwood/talos-ui — TALOS-DATA.CSS  (opt-in module)
+   Data-display chrome for dashboards & content: tables, stat/KPI cards,
+   definition lists, code blocks + kbd, log feeds, avatars, meters, telemetry
+   readouts. Plain CSS; import AFTER talos.css. Numbers are tabular throughout;
+   status colour is the only chroma (deltas / levels), never a large fill.
+
+     <link rel="stylesheet" href=".../talos-ui/talos.css" />
+     <link rel="stylesheet" href=".../talos-ui/talos-data.css" />
+   ========================================================================== */
+
+/* Animatable fill ratio for meters/progress (0–100). MUST inherit: the value is
+   set on the parent (.talos-meter / .talos-progress) and consumed by the child
+   fill via width:calc(var(--talos-value)*1%). With inherits:false the child read
+   the initial 0 → every fill rendered empty. Idempotent re-declare; the matching
+   registration in talos-feedback.css must keep inherits:true too (a mismatched
+   @property re-registration is ignored). */
+@property --talos-value {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Edge-fade widths for long code lines, driven by a scroll timeline (below).
+   Registered so the keyframes interpolate them as lengths. */
+@property --_code-fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --_code-fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer components.talos {
+
+/* --- Scrolling areas -------------------------------------------------------- */
+/* Thin themed scrollbars on every scroll container in this module (table
+   wrapper, code body, log feed). Colours come from the shared scrollbar
+   tokens, with local fallbacks until tokens.css ships them. */
+.talos-table-wrap,
+.talos-code__body,
+.talos-log--feed {
+  scrollbar-width: thin;
+  scrollbar-color: var(--talos-scrollbar-thumb) var(--talos-scrollbar-track);
+}
+.talos-table-wrap:hover,
+.talos-code__body:hover,
+.talos-log--feed:hover {
+  scrollbar-color: var(--talos-scrollbar-thumb-hover) var(--talos-scrollbar-track);
+}
+
+/* --- Table ------------------------------------------------------------------ */
+.talos-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.talos-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-sm);
+  font-weight: 300;
+  color: var(--talos-text-primary);
+}
+.talos-table thead th {
+  padding: var(--talos-space-3) var(--talos-space-4);
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  font-size: var(--talos-text-xs);
+  color: var(--talos-text-secondary);
+  border-bottom: 1px solid var(--talos-edge-default);
+  white-space: nowrap;
+}
+.talos-table tbody td {
+  padding: var(--talos-space-3) var(--talos-space-4);
+  border-bottom: 1px solid var(--talos-edge-subtle);
+}
+.talos-table tbody tr {
+  transition: background var(--talos-dur-fast) ease;
+}
+/* Numeric cells right-align and lock to tabular figures so columns line up. */
+.talos-table__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.talos-table--zebra tbody tr:nth-child(even) {
+  background: var(--talos-surface-1);
+}
+/* Hover comes AFTER zebra: both selectors are (0,2,2), so order decides, and
+   the hover tint is lighter than the zebra stripe so it reads on both. */
+.talos-table tbody tr:hover {
+  background: hsl(var(--talos-foreground-hsl) / 0.07);
+}
+.talos-table--dense thead th,
+.talos-table--dense tbody td {
+  padding: var(--talos-space-2) var(--talos-space-3);
+}
+
+/* Sticky header — the header row stays put while the body scrolls. Give the
+   wrapper a height: `.talos-table-wrap--scroll` caps it at
+   --talos-table-max-h (default 24rem). The header needs an opaque fill
+   (--talos-table-head-bg) or rows show through it; the rule under it is an
+   inset shadow because a collapsed border scrolls away with the body. */
+.talos-table-wrap--scroll {
+  max-height: var(--talos-table-max-h, 24rem);
+  overflow: auto;
+}
+.talos-table--sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--talos-table-head-bg, var(--talos-background));
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--talos-edge-default);
+}
+
+/* Empty and loading rows — one full-width cell (<td colspan="N">) inside
+   tbody. Neither takes the hover or zebra tint: there is no record to point at.
+     <tr class="talos-table__empty"><td colspan="4">No deployments</td></tr>
+     <tr class="talos-table__loading"><td colspan="4">Loading</td></tr> */
+.talos-table tbody tr:is(.talos-table__empty, .talos-table__loading),
+.talos-table tbody tr:is(.talos-table__empty, .talos-table__loading):hover {
+  background: none;
+}
+.talos-table__empty > td,
+.talos-table__loading > td {
+  padding: var(--talos-space-6) var(--talos-space-4);
+  text-align: center;
+  font-size: var(--talos-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  color: var(--talos-text-secondary);
+}
+/* Loading: a 1px scan line sweeps the bottom edge while the fetch is in
+   flight (the sweep is the request in progress). Reduced motion parks a
+   static segment so the state still reads. */
+.talos-table__loading > td {
+  position: relative;
+  overflow: hidden;
+}
+.talos-table__loading > td::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 30%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--talos-foreground), transparent);
+  animation: talos-table-scan calc(var(--talos-dur-slow) * 2.5) var(--talos-ease-out) infinite;
+}
+@keyframes talos-table-scan {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(340%); }
+}
+
+/* Sortable header — a real <button> inside the <th>, so it is focusable and
+   keyboard operable; [aria-sort] on the <th> drives the indicator. Script
+   toggles aria-sort between "ascending" / "descending" (and "none").
+     <th aria-sort="ascending"><button class="talos-table__sort">Name</button></th>
+   Unsorted columns show a faint double chevron; the sorted one shows a single
+   bright chevron pointing in the sort direction. */
+.talos-table__sort {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--talos-space-2);
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--talos-dur-fast) ease;
+}
+.talos-table__sort:hover { color: var(--talos-text-primary); }
+.talos-table__sort:focus-visible {
+  outline: var(--talos-focus-ring-width) solid var(--talos-focus-ring);
+  outline-offset: var(--talos-focus-ring-offset);
+}
+.talos-table__sort::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 10px;
+  background-color: currentColor;
+  -webkit-mask: var(--_sort-glyph) center / contain no-repeat;
+  mask: var(--_sort-glyph) center / contain no-repeat;
+  opacity: 0.35;
+  transition: opacity var(--talos-dur-fast) ease;
+}
+.talos-table__sort { --_sort-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cpath d='M3 0 6 4H0zM0 6h6L3 10z'/%3E%3C/svg%3E"); }
+.talos-table th[aria-sort="ascending"],
+.talos-table th[aria-sort="descending"] { color: var(--talos-text-primary); }
+.talos-table th[aria-sort="ascending"] .talos-table__sort { --_sort-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cpath d='M3 0 6 4H0z'/%3E%3C/svg%3E"); }
+.talos-table th[aria-sort="descending"] .talos-table__sort { --_sort-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 10'%3E%3Cpath d='M0 6h6L3 10z'/%3E%3C/svg%3E"); }
+.talos-table th:is([aria-sort="ascending"], [aria-sort="descending"]) .talos-table__sort::after { opacity: 1; }
+
+/* --- Stat / KPI card -------------------------------------------------------- */
+/* Chamfered container on the chamfer engine (talos.css). */
+.talos-stat {
+  --_edge: var(--talos-edge-default);
+  --_fill: var(--talos-surface-1);
+
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--talos-space-2);
+  padding: var(--talos-space-5);
+}
+.talos-stat__label {
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  color: var(--talos-text-secondary);
+}
+.talos-stat__value {
+  font-family: var(--talos-font-display);
+  font-weight: 300;
+  font-size: var(--talos-text-2xl);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--talos-text-primary);
+}
+.talos-stat__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--talos-space-1);
+  font-size: var(--talos-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--talos-text-tertiary);
+}
+.talos-stat__delta--up   { color: var(--talos-success); }
+.talos-stat__delta--down { color: var(--talos-danger); }
+.talos-stat__delta--up::before   { content: "▲"; font-size: 0.7em; }
+.talos-stat__delta--down::before { content: "▼"; font-size: 0.7em; }
+.talos-stat__sub {
+  font-size: var(--talos-text-xs);
+  color: var(--talos-text-tertiary);
+}
+/* Compact — a tile in a dense strip: tighter box, smaller label and value,
+   the sub line dropped (put it in a title or tooltip if it matters). */
+.talos-stat--compact {
+  gap: var(--talos-space-1);
+  padding: var(--talos-space-3) var(--talos-space-4);
+}
+.talos-stat--compact .talos-stat__label { font-size: var(--talos-text-2xs); }
+.talos-stat--compact .talos-stat__value { font-size: var(--talos-text-lg); }
+.talos-stat--compact .talos-stat__sub { display: none; }
+
+/* --- Definition list / spec sheet ------------------------------------------- */
+/* Terms and values are styled as direct children (grid variant) AND as
+   children of a <div> pair wrapper (the inline variant, and any dl that
+   groups its pairs, which HTML allows). Only the grid variant draws the rule
+   and padding per cell; the inline variant draws them per pair. */
+.talos-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0;
+}
+.talos-dl > dt,
+.talos-dl > dd {
+  padding: var(--talos-space-2) 0;
+  border-bottom: 1px solid var(--talos-edge-subtle);
+}
+.talos-dl > dt,
+.talos-dl > div > dt {
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  color: var(--talos-text-secondary);
+}
+.talos-dl > dt { padding-right: var(--talos-space-5); }
+.talos-dl > dd,
+.talos-dl > div > dd {
+  margin: 0;
+  font-size: var(--talos-text-sm);
+  color: var(--talos-text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* Inline variant — flat key/value rows, value pushed right. */
+.talos-dl--inline {
+  display: flex;
+  flex-direction: column;
+}
+.talos-dl--inline > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--talos-space-4);
+  padding: var(--talos-space-2) 0;
+  border-bottom: 1px solid var(--talos-edge-subtle);
+}
+
+/* --- Code block + kbd + inline code ----------------------------------------- */
+/* Syntax palette. The package does not highlight; it ships the colours as
+   variables so any highlighter can paint with them. Shiki: a theme object
+   whose colours are `var(--talos-code-*)`, e.g.
+     const v = (n) => `var(--talos-code-${n})`;
+     export default { name: "talos", type: "dark",
+       colors: { "editor.background": v("bg"), "editor.foreground": v("fg") },
+       tokenColors: [
+         { settings: { foreground: v("fg") } },
+         { scope: ["comment"], settings: { foreground: v("comment") } },
+         { scope: ["keyword", "storage"], settings: { foreground: v("keyword") } },
+         { scope: ["punctuation", "keyword.operator"], settings: { foreground: v("punctuation") } },
+         { scope: ["string"], settings: { foreground: v("string") } },
+         { scope: ["constant", "constant.numeric"], settings: { foreground: v("constant") } },
+         { scope: ["entity.name.function"], settings: { foreground: v("function") } },
+         { scope: ["entity.name.type", "support.type"], settings: { foreground: v("type") } },
+         { scope: ["entity.name.tag"], settings: { foreground: v("tag") } },
+         { scope: ["entity.other.attribute-name"], settings: { foreground: v("attribute") } },
+         { scope: ["variable.other.property", "support.type.property-name"], settings: { foreground: v("property") } },
+         { scope: ["markup.deleted"], settings: { foreground: v("deleted") } },
+       ] };
+   Shiki writes those var() strings into inline styles, so the palette below
+   (or a consumer override on any ancestor) applies at render time and a
+   palette change needs no re-highlight. Shiki's built-in `css-variables`
+   theme paints tags and strings with one variable, so a theme object like
+   the one above is the pairing to use. Hues come from the status tokens. */
+:root {
+  --talos-code-bg: var(--talos-surface-1);
+  --talos-code-fg: hsl(var(--talos-foreground-hsl) / 0.86);
+  --talos-code-comment: hsl(var(--talos-foreground-hsl) / 0.38);
+  --talos-code-punctuation: hsl(var(--talos-foreground-hsl) / 0.45);
+  --talos-code-keyword: hsl(var(--talos-info-hsl) / 0.95);
+  --talos-code-tag: var(--talos-accent);
+  --talos-code-attribute: hsl(var(--talos-accent-hsl) / 0.6);
+  --talos-code-string: hsl(var(--talos-warning-hsl) / 0.9);
+  --talos-code-constant: hsl(var(--talos-danger-hsl) / 0.85);
+  --talos-code-function: var(--talos-text-primary);
+  --talos-code-type: hsl(var(--talos-info-hsl) / 0.75);
+  --talos-code-property: hsl(var(--talos-foreground-hsl) / 0.72);
+  --talos-code-deleted: var(--talos-danger);
+}
+
+/* Square corners: the code block is chrome-adjacent, so it follows the
+   system's square/chamfer geometry rather than a radius. */
+.talos-code {
+  border: 1px solid var(--talos-edge-default);
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--talos-code-bg);
+}
+.talos-code__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--talos-space-3);
+  padding: var(--talos-space-2) var(--talos-space-3);
+  border-bottom: 1px solid var(--talos-edge-subtle);
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud-tight);
+  color: var(--talos-text-tertiary);
+  background: var(--talos-surface-2);
+}
+.talos-code__copy {
+  appearance: none;
+  background: none;
+  border: 1px solid var(--talos-edge-subtle);
+  border-radius: 0;
+  color: var(--talos-text-secondary);
+  font-family: inherit;
+  font-size: var(--talos-text-2xs);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud-tight);
+  padding: 0.2em 0.5em;
+  cursor: pointer;
+  transition: color var(--talos-dur-fast) ease, border-color var(--talos-dur-fast) ease;
+}
+.talos-code__copy:hover { color: var(--talos-text-primary); border-color: var(--talos-edge-strong); }
+.talos-code__copy:focus-visible {
+  outline: var(--talos-focus-ring-width) solid var(--talos-focus-ring);
+  outline-offset: var(--talos-focus-ring-offset);
+}
+/* Copied: script sets [data-copied] on the button after a successful
+   clipboard write and removes it after ~1.5s; swap the label in script too
+   ("Copy" -> "Copied") so the confirmation is not colour-only. */
+.talos-code__copy[data-copied] {
+  color: var(--talos-success);
+  border-color: hsl(var(--talos-success-hsl) / 0.6);
+}
+.talos-code__body {
+  --_code-fade-l: 0px;
+  --_code-fade-r: 2rem;
+  margin: 0;
+  padding: var(--talos-space-4);
+  overflow-x: auto;
+  font-family: var(--talos-font-mono, ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace);
+  font-size: var(--talos-text-sm);
+  line-height: 1.55;
+  color: var(--talos-code-fg);
+  /* Long lines fade out at the right edge, the cue that the line continues
+     past the box. Where scroll timelines exist the fade follows the scroll:
+     none on the left at the start, none on the right at the end. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--_code-fade-l), #000 calc(100% - var(--_code-fade-r)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--_code-fade-l), #000 calc(100% - var(--_code-fade-r)), transparent);
+}
+@supports (animation-timeline: scroll()) {
+  .talos-code__body {
+    /* No overflow = inactive timeline = no mask fade at all. */
+    --_code-fade-r: 0px;
+    animation: talos-code-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+  @keyframes talos-code-fade {
+    0%   { --_code-fade-l: 0px;  --_code-fade-r: 2rem; }
+    8%   { --_code-fade-l: 2rem; --_code-fade-r: 2rem; }
+    92%  { --_code-fade-l: 2rem; --_code-fade-r: 2rem; }
+    100% { --_code-fade-l: 2rem; --_code-fade-r: 0px; }
+  }
+}
+
+.talos-kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0.1em 0.4em;
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-2xs);
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.4;
+  color: var(--talos-text-secondary);
+  background: var(--talos-surface-3);
+  border: 1px solid var(--talos-edge-default);
+  border-bottom-width: 2px;
+  border-radius: var(--talos-radius-sm);
+}
+.talos-inline-code {
+  font-family: var(--talos-font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: 0.9em;
+  padding: 0.1em 0.4em;
+  background: var(--talos-surface-2);
+  border-radius: var(--talos-radius-sm);
+  color: var(--talos-text-primary);
+}
+
+/* --- Log feed / timeline ---------------------------------------------------- */
+.talos-log {
+  font-family: var(--talos-font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: var(--talos-text-xs);
+  line-height: 1.6;
+  color: var(--talos-text-secondary);
+}
+.talos-log--feed {
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--talos-edge-subtle);
+  border-radius: var(--talos-radius-sm);
+  background: var(--talos-surface-1);
+  padding: var(--talos-space-3);
+}
+.talos-log__row {
+  position: relative;
+  display: flex;
+  gap: var(--talos-space-3);
+  padding: var(--talos-space-1) 0 var(--talos-space-1) var(--talos-space-3);
+}
+/* Leading level tick — a vertical bar coloured by row level. */
+.talos-log__row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.35em;
+  bottom: 0.35em;
+  width: 2px;
+  background: var(--talos-edge-subtle);
+}
+.talos-log__ts {
+  flex: none;
+  color: var(--talos-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.talos-log__msg { color: var(--talos-text-primary); }
+.talos-log__row--info::before    { background: var(--talos-info); }
+.talos-log__row--warn::before, .talos-log__row--warning::before { background: var(--talos-warning); }
+.talos-log__row--error::before, .talos-log__row--critical::before { background: var(--talos-danger); }
+.talos-log__row--success::before, .talos-log__row--nominal::before { background: var(--talos-success); }
+
+/* Level for screen readers. The tick colour carries the level visually; a
+   visually-hidden label carries it to assistive tech:
+     <div class="talos-log__row talos-log__row--error">
+       <span class="talos-log__level">Error:</span>
+       <span class="talos-log__ts">12:04:11</span><span class="talos-log__msg">...</span>
+     </div>
+   Add --visible to print it as a short tag instead. */
+.talos-log__level {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.talos-log__level--visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  flex: none;
+  min-width: 3.5em;
+  text-transform: uppercase;
+  color: var(--talos-text-secondary);
+}
+
+/* Live tail. `.talos-log--tail` on a feed keeps the newest row in view: the
+   feed is a reversed flex column, so its scroll origin is the bottom and a
+   row appended to the inner stream stays visible without script. Scrolling
+   up holds the reader's place. Rows go in DOM order inside the stream:
+     <div class="talos-log talos-log--feed talos-log--tail" role="log">
+       <div class="talos-log__stream"> ...rows, oldest first... </div>
+     </div>
+   Each row that enters runs one short arrival flash: the flash is the
+   event landing (telemetry), and reduced motion drops it. */
+.talos-log--tail {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.talos-log--tail .talos-log__row {
+  animation: talos-log-in var(--talos-dur-mid) var(--talos-ease-out) both;
+}
+@keyframes talos-log-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+    background-color: hsl(var(--talos-foreground-hsl) / 0.08);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    background-color: transparent;
+  }
+}
+
+/* --- Avatar ----------------------------------------------------------------- */
+/* Flag geometry (top-right cut) on the chamfer engine; the image sits inside
+   the engine's 1px border. */
+.talos-avatar {
+  --talos-avatar-size: 2.5rem;
+  --_edge: var(--talos-edge-default);
+  --_fill: var(--talos-surface-2);
+  --_tr: var(--talos-chamfer-flag);
+  --_bl: 0px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--talos-avatar-size);
+  height: var(--talos-avatar-size);
+  font-family: var(--talos-font-display);
+  font-size: calc(var(--talos-avatar-size) * 0.36);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud-tight);
+  color: var(--talos-text-secondary);
+}
+.talos-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.talos-avatar--sm { --talos-avatar-size: 1.75rem; }
+.talos-avatar--lg { --talos-avatar-size: 3.5rem; }
+.talos-avatar--ring { --_edge: var(--talos-edge-strong); }
+/* Status dot sits just inside the un-chamfered bottom-right corner so the
+   clip-path (which clips all descendants) does not shave it off. */
+.talos-avatar__status {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  z-index: 1;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--talos-muted-foreground);
+  box-shadow: 0 0 0 2px var(--talos-surface-2);
+}
+.talos-avatar__status--online, .talos-avatar__status--nominal { background: var(--talos-success); }
+.talos-avatar__status--warning  { background: var(--talos-warning); }
+.talos-avatar__status--offline, .talos-avatar__status--critical { background: var(--talos-danger); }
+
+/* Distinct examples, not a collaborator stack — space them so each chamfer
+   reads on its own rather than bleeding into its neighbour. */
+.talos-avatar-group {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+/* --- Meter / gauge (linear) ------------------------------------------------- */
+/* Distinct from progress: segmented tick texture over the fill = telemetry. */
+.talos-meter {
+  --talos-value: 0;
+  --_fill: var(--talos-accent);
+  position: relative;
+  width: 100%;
+  height: 12px;
+  background: var(--talos-surface-1);
+  border: 1px solid var(--talos-edge-subtle);
+  border-radius: 0;
+  overflow: hidden;
+}
+.talos-meter__fill {
+  height: 100%;
+  width: calc(var(--talos-value) * 1%);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      var(--_fill) 0,
+      var(--_fill) 3px,
+      hsl(var(--talos-background-hsl) / 0.35) 3px,
+      hsl(var(--talos-background-hsl) / 0.35) 5px
+    );
+  transition: width var(--talos-dur-mid) var(--talos-ease-out);
+}
+.talos-meter--ok, .talos-meter--nominal { --_fill: var(--talos-success); }
+.talos-meter--warn, .talos-meter--warning { --_fill: var(--talos-warning); }
+.talos-meter--crit, .talos-meter--critical { --_fill: var(--talos-danger); }
+
+/* --- Readout / telemetry block ---------------------------------------------- */
+/* Chamfered panel preset for a system-status widget. */
+.talos-readout {
+  --_edge: var(--talos-edge-default);
+  --_fill: var(--talos-surface-1);
+
+  position: relative;
+  isolation: isolate;
+  padding: var(--talos-space-4) var(--talos-space-5);
+}
+.talos-readout__head {
+  display: flex;
+  align-items: center;
+  gap: var(--talos-space-2);
+  margin-bottom: var(--talos-space-3);
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  color: var(--talos-text-secondary);
+}
+.talos-readout__live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--talos-accent);
+  box-shadow: 0 0 8px var(--talos-accent);
+  animation: talos-pulse var(--talos-pulse-period) ease-in-out infinite;
+}
+.talos-readout__rows {
+  font-family: var(--talos-font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: var(--talos-text-xs);
+  color: var(--talos-text-primary);
+}
+.talos-readout__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--talos-space-4);
+  padding: var(--talos-space-1) 0;
+}
+.talos-readout__row > span:first-child { color: var(--talos-text-tertiary); }
+.talos-readout__row > span:last-child { font-variant-numeric: tabular-nums; }
+
+/* --- Reduced motion --------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .talos-meter__fill { transition: none; }
+  .talos-readout__live { animation: none; }
+  .talos-table tbody tr { transition: none; }
+  .talos-table__sort,
+  .talos-table__sort::after { transition: none; }
+  .talos-table__loading > td::after { animation: none; left: 35%; }
+  .talos-log--tail .talos-log__row { animation: none; }
+}
+
+} /* @layer components.talos */

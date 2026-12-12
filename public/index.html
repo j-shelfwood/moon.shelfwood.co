@@ -5,7 +5,7 @@
 <meta name="description" content="Interactive map of The Moon DayZ mod: keycard locations, the underground moonrooms floor plan, portal gates, crash terminals, oxygen stations and a progression guide, read from the mod files.">
 <link rel="canonical" href="https://moon.shelfwood.co/">
 <meta name="robots" content="index,follow,max-image-preview:large">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#000000">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The Moon DayZ Map">
@@ -18,158 +18,172 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preload" href="vendor/talos-ui/0.14.1/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-layout.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-forms.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-nav.css">
+<link rel="stylesheet" href="vendor/talos-ui/0.14.1/talos-data.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://moon.shelfwood.co/#site","url":"https://moon.shelfwood.co/","name":"The Moon DayZ Map","inLanguage":"en"},{"@type":"Map","@id":"https://moon.shelfwood.co/#map","url":"https://moon.shelfwood.co/","name":"The Moon DayZ Map: Keycards, Moonrooms Floor Plan & Guide","mapType":"https://schema.org/VenueMap","description":"Interactive map of The Moon DayZ mod: keycard locations, the underground moonrooms floor plan, portal gates, crash terminals, oxygen stations and a progression guide.","image":"https://moon.shelfwood.co/og.jpg","isPartOf":{"@id":"https://moon.shelfwood.co/#site"},"dateModified":"2026-12-12","about":{"@type":"VideoGame","name":"DayZ","gamePlatform":["PC","PlayStation","Xbox"]}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I get into the underground complex (moonrooms) on The Moon?","acceptedAnswer":{"@type":"Answer","text":"Wait at a portal gate for the dust storm, which comes once per restart 2 to 3 hours after start. When the storm front passes over the gate it spins up for 1 minute and then teleports for 2 minutes: walk into the beam from the front and you land in that gate's arrival room."}},{"@type":"Question","name":"Where are the keycards on The Moon DayZ map?","acceptedAnswer":{"@type":"Answer","text":"Marginis (L1, yellow): dark zone 1 at GPS 004 045. Crisium (L2, red): dark zone 2 at GPS 041 021. Imbrium (L3, green): dark zone 3 at GPS 041 079. Vaporum (L4, blue): outside the dark zones, near Antigone, Blind Fall, Pioneer's Gate."}},{"@type":"Question","name":"What do the crash terminal numbers mean?","acceptedAnswer":{"@type":"Answer","text":"Each listed crash site has a fixed terminal screen with two numbers under CONTACT. Enter them on the map to find the site. Dashes mean the wreck is more than 75 m from every listed site, NO PERSISTENT RETURN means nothing within 1500 m."}},{"@type":"Question","name":"How do I fly the LTV1 Selene?","acceptedAnswer":{"@type":"Answer","text":"Open a blue Vaporum door into the LTV1 hall, fit a Sealed Power Cell and fill the four Regolith Hoppers with consolidated regolith (3 each). A full load lasts about 50 minutes of hover. Fly out through the vertical tunnel."}},{"@type":"Question","name":"How do I refill oxygen on The Moon?","acceptedAnswer":{"@type":"Answer","text":"Refill O2 canisters and tanks at one of the 20 oxygen stations. A pack holds 1200 O2 and drains 1 per second, about 20 minutes. A burning electrolyzer in a hab gives you air without the suit."}}]}]}</script>
-<style>:root{--bg:#14161aee;--fg:#e8e8e8;--mut:#9aa0a6;--acc:#ffd54f;--line:#2a2e35;--hi:#263238}
-html,body{height:100%;margin:0;background:#111;color:var(--fg);font:13px/1.45 system-ui,sans-serif}
-#map{position:fixed;inset:0}
-button{font:inherit;color:inherit}
-kbd{background:#263238;border:1px solid #37474f;border-radius:3px;padding:0 4px;font:11px ui-monospace}
+<style>/* Site layer over talos-ui 0.14.1 (vendor/talos-ui): only what the package has no class for. The accent is set to
+   white so every talos selected state (switch, tab tick, pressed button) stays monochrome; hue on this page is
+   reserved for the keycard levels, which are game semantics. */
+:root{--talos-accent-hsl:0 0% 100%;--bar:56px;--halo:0 0 2px #000,0 0 4px #000,0 0 6px #000c}
+html,body{height:100%;margin:0;background:var(--talos-background);color:var(--talos-text-primary);font:var(--talos-text-sm)/1.5 var(--talos-font-body)}
+b{font-weight:600;color:var(--talos-foreground)}
 
 /* app bar: title, search, surface/underground switch, the two panel toggles */
-:root{--bar:52px}
-#map{top:var(--bar)}
-#bar{position:fixed;top:0;left:0;right:0;height:var(--bar);z-index:1002;display:flex;gap:12px;align-items:center;padding:0 12px;box-sizing:border-box;background:#14161a;border-bottom:1px solid var(--line)}
-#bar h1{margin:0;font:700 15px system-ui;white-space:nowrap}
-#bar h1 a{color:var(--fg);text-decoration:none}#bar h1 span{color:var(--mut);font-weight:500}
-#find{position:relative;flex:0 1 340px;min-width:140px}
-#q{width:100%;box-sizing:border-box;background:#0d0f12;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:13px system-ui}
-#q:focus{outline:2px solid var(--acc);outline-offset:-1px}
-#qr{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#14161afa;border:1px solid var(--line);border-radius:8px;max-height:50vh;overflow:auto;display:none;box-shadow:0 6px 24px #0009}
+#map{position:fixed;inset:var(--bar) 0 0 0}
+#bar{position:fixed;top:0;left:0;right:0;height:var(--bar);z-index:var(--talos-z-overlay);display:flex;gap:var(--talos-space-4);align-items:center;padding:0 var(--talos-space-4);box-sizing:border-box;background:var(--talos-surface-0);border-bottom:1px solid var(--talos-edge-subtle)}
+#bar h1{margin:0;font-size:var(--talos-text-sm);white-space:nowrap}
+#bar h1 a{color:var(--talos-foreground);text-decoration:none}
+#bar h1 span{color:var(--talos-text-tertiary)}#bar h1 span::before{content:"// "}
+#find{flex:0 1 360px;min-width:150px}
+#qr{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:var(--talos-z-popover);background:var(--talos-hud-fill);border:1px solid var(--talos-edge-default);max-height:50vh;overflow:auto;display:none;box-shadow:var(--talos-shadow-float)}
 #qr.on{display:block}
-.res{padding:6px 10px;cursor:pointer;border-bottom:1px solid var(--line)}.res:last-child{border:0}
-.res:hover,.res.sel{background:var(--hi)}
-.seg{display:flex;background:#0d0f12;border:1px solid var(--line);border-radius:8px;padding:2px}
-.seg button{background:none;border:0;border-radius:6px;padding:6px 12px;font-weight:600;color:var(--mut);cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--hi);color:var(--fg)}
-.seg button[data-mode=under][aria-pressed=true]{background:#4a148c;color:#fff}
-.acts{display:flex;gap:6px;margin-left:auto}
-.tb{background:none;border:1px solid var(--line);border-radius:8px;padding:7px 14px;font-weight:600;cursor:pointer;white-space:nowrap}
-.tb:hover{background:var(--hi)}
-.tb[aria-expanded=true]{background:var(--acc);border-color:var(--acc);color:#000}
+.res{padding:var(--talos-space-2) var(--talos-space-3);cursor:pointer;border-bottom:1px solid var(--talos-edge-subtle)}.res:last-child{border:0}
+.res:hover,.res.sel{background:var(--talos-surface-4)}
+.res .note{display:block}
+#bar .talos-tabs--segmented{flex:none}
+.acts{display:flex;gap:var(--talos-space-2);margin-left:auto}
+.acts .talos-kbd{margin-left:var(--talos-space-1)}
+.talos-button[aria-expanded=true]{--_fill:var(--talos-foreground);--_edge:var(--talos-foreground);--_ink:var(--talos-background)}
+.talos-button[aria-expanded=true] .talos-kbd{background:transparent;color:inherit;border-color:currentColor}
 
 /* panels dock under the bar: guide on the left, layers on the right */
-.pop{position:fixed;z-index:1001;top:calc(var(--bar) + 8px);bottom:8px;background:var(--bg);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #000a;display:flex;flex-direction:column;overflow:hidden}
+.pop{position:fixed;z-index:calc(var(--talos-z-overlay) - 1);top:calc(var(--bar) + var(--talos-space-2));bottom:var(--talos-space-2);--_fill:hsl(0 0% 4% / .94);backdrop-filter:blur(6px);box-shadow:var(--talos-shadow-float);animation:pop-in var(--talos-dur-fast) var(--talos-ease-out)}
 .pop[hidden]{display:none}
-.pop-head{display:flex;align-items:center;border-bottom:1px solid var(--line)}
-.pop-head h2{margin:0;padding:10px 12px;font-size:13px;flex:1}
-.x{background:none;border:0;color:var(--mut);font-size:20px;line-height:1;padding:6px 12px;cursor:pointer}.x:hover{color:var(--fg)}
-#guide{left:8px;width:min(440px,calc(100vw - 16px))}
-#layers{right:8px;width:min(300px,calc(100vw - 16px));bottom:auto;max-height:calc(100vh - var(--bar) - 90px)}
-#tabs{display:flex;flex:1;overflow-x:auto}
-#tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:10px 6px;font-weight:600;font-size:12px;cursor:pointer;white-space:nowrap}
-#tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--acc)}
-.pane{display:none;overflow:auto;padding:4px 14px 14px;flex:1}.pane.on{display:block}
-.pane h2{font-size:15px;margin:10px 0 4px}
-.pane h3{margin:12px 0 4px;font-size:13px;color:var(--acc);display:flex;align-items:center;gap:6px}
-.lede{color:var(--mut);margin:4px 0 8px}
-.stage,.card{border:1px solid var(--line);border-radius:8px;padding:2px 12px 10px;margin-bottom:10px}
-.card{border-left:4px solid var(--c)}.card h3{color:var(--c)}
-.n{background:var(--acc);color:#000;border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:none}
-.why{color:var(--mut);margin:2px 0 6px}
-.steps{margin:4px 0 0;padding-left:20px}.steps li{margin:4px 0}
-.note{color:var(--mut);font-size:12px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:4px 0 8px}dt{color:var(--mut)}dd{margin:0}
-.go{background:var(--hi);color:#cfd8dc;border:1px solid #37474f;border-radius:5px;font-size:11px;padding:1px 7px;cursor:pointer;white-space:nowrap;vertical-align:1px}
-.go:hover{background:#37474f;color:#fff}
+.pop>.glass-panel-content{height:100%;min-height:0}
+@keyframes pop-in{from{opacity:0;translate:0 -6px}}
+.pop-head{display:flex;align-items:center;gap:var(--talos-space-2);padding:0 var(--talos-space-2) 0 var(--talos-space-4);box-shadow:inset 0 -1px 0 var(--talos-edge-subtle);flex:none}
+.pop-head h2{margin:0;padding:var(--talos-space-3) 0;flex:1}
+.pop-head #tabs{flex:1;gap:var(--talos-space-3);box-shadow:none}
+.x{font-size:var(--talos-text-md);padding-inline:.55rem}
+#guide{left:var(--talos-space-2);width:min(500px,calc(100vw - 16px))}
+#layers{right:var(--talos-space-2);width:min(310px,calc(100vw - 16px));bottom:auto;max-height:calc(100vh - var(--bar) - 96px)}
+#layers>.glass-panel-content{height:auto;max-height:inherit}
+
+/* guide panes */
+.pane{display:none;overflow:auto;padding:var(--talos-space-1) var(--talos-space-4) var(--talos-space-4);flex:1;min-height:0}.pane.on{display:block}
+.pane h2{font:300 var(--talos-text-md)/1.3 var(--talos-font-display);text-transform:uppercase;letter-spacing:var(--talos-tracking-hud-tight);margin:var(--talos-space-4) 0 var(--talos-space-1)}
+.pane h3{margin:var(--talos-space-3) 0 var(--talos-space-1);font:400 var(--talos-text-xs)/1.3 var(--talos-font-display);text-transform:uppercase;letter-spacing:var(--talos-tracking-hud);color:var(--talos-foreground);display:flex;align-items:center;gap:var(--talos-space-2)}
+.lede,.why,.note{color:var(--talos-text-secondary)}
+.lede{margin:var(--talos-space-1) 0 var(--talos-space-3)}.why{margin:2px 0 6px}.note{font-size:var(--talos-text-xs)}
+.stage,.card{border:1px solid var(--talos-edge-subtle);padding:2px var(--talos-space-3) var(--talos-space-3);margin-bottom:var(--talos-space-3);background:var(--talos-glass-bg)}
+.card{border-left:3px solid var(--c)}.card h3{color:var(--c)}
+.card .talos-dl{margin:var(--talos-space-1) 0 var(--talos-space-2)}.card .talos-dl>dd{text-align:left}
+.n{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex:none;border:1px solid var(--talos-edge-strong);font:400 var(--talos-text-2xs) var(--talos-font-mono);letter-spacing:0}
+.steps{margin:var(--talos-space-1) 0 0;padding-left:20px}.steps li{margin:var(--talos-space-1) 0}.steps li::marker{color:var(--talos-text-tertiary);font-family:var(--talos-font-mono)}
+.go{vertical-align:1px;margin-left:2px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #000;flex:none}
-.row{display:flex;gap:6px;align-items:center}
-.row input{width:80px;background:#0d0f12;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:5px 7px;font:13px ui-monospace}
-.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.thumbs figure{margin:0;cursor:pointer}
-.thumbs img{width:100%;height:auto;border-radius:4px;border:1px solid var(--line)}.thumbs figcaption{font-size:11px;color:var(--mut)}
-table.k{border-collapse:collapse;width:100%;font-size:12px}table.k td{padding:3px 4px;border-bottom:1px solid var(--line)}
-table.k tr[data-x]{cursor:pointer}table.k tr[data-x]:hover{background:var(--hi)}
+.row{display:flex;gap:var(--talos-space-2);align-items:center}.row .talos-input{width:96px;font-family:var(--talos-font-mono)}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--talos-space-2)}.thumbs figure{margin:0;cursor:pointer}
+.thumbs img{width:100%;height:auto;border:1px solid var(--talos-edge-subtle);filter:grayscale(1)}.thumbs figure:hover img{border-color:var(--talos-edge-strong)}
+.thumbs figcaption{font-size:var(--talos-text-xs);color:var(--talos-text-secondary)}
+table.k tr[data-x]{cursor:pointer}
 
 /* layer list: collapsible groups, one switch per layer; the swatch is the legend */
-#layer-list{overflow:auto;padding:4px 0 8px}
-.grp-h{display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;padding:8px 12px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);cursor:pointer}
-.grp-h::before{content:"\25BE";margin-right:6px;transition:transform .15s}
-.grp-h[aria-expanded=false]::before{transform:rotate(-90deg)}
-.grp-h span:first-child{flex:1;text-align:left}
-.grp-h:hover{color:var(--fg)}
-.lay{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;padding:4px 12px;text-align:left;cursor:pointer;color:var(--mut)}
-.lay:hover{background:#ffffff0a}
-.lay .t{flex:1}.ct{font:11px ui-monospace;color:#6b7280}
-.lay .sw{opacity:.35}
-.lay[aria-pressed=true]{color:var(--fg)}.lay[aria-pressed=true] .sw{opacity:1}
-.lay::after{content:"";width:26px;height:14px;border-radius:7px;background:#37474f;flex:none;box-shadow:inset -12px 0 0 2px #607d8b}
-.lay[aria-pressed=true]::after{background:var(--acc);box-shadow:inset 12px 0 0 2px #fff8e1}
-.sub,.legend{padding:2px 12px 6px 30px;font-size:12px;color:var(--mut)}.sub div,.legend div{display:flex;align-items:center;gap:6px}
-.legend{padding:8px 12px;border-bottom:1px solid var(--line)}.legend .note{display:block;margin-top:4px}
-.lg{display:inline-block;width:14px;height:9px;border:1px solid;flex:none}
-
-/* map labels and readout */
-#xy{position:fixed;bottom:10px;left:10px;z-index:1000;background:#000b;color:#fff;font:12px ui-monospace;padding:3px 7px;border-radius:4px}
-.lbl,.site,.gate,.zlbl,.room{font:600 12px system-ui;text-shadow:0 0 3px #000,0 0 3px #000;white-space:nowrap;color:#fff}
-.site{color:#ffeb3b;font-size:11px}.gate{color:#e040fb}.room{font-size:12px;color:#cfd8dc;text-transform:uppercase;letter-spacing:.08em}
-.glbl{color:#fff9;font:600 11px ui-monospace;text-shadow:0 0 3px #000;white-space:nowrap}
-.door{display:flex;align-items:center;justify-content:center;border:2px solid #000;border-radius:3px;font:700 10px system-ui;color:#000;box-sizing:border-box}
-.badge{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #000c;box-sizing:border-box;box-shadow:0 1px 3px #000a;flex:none}
-.badge.card{border-radius:4px;line-height:1;font-weight:800;font-family:system-ui;letter-spacing:-.02em}
+#layer-list{overflow:auto;padding:var(--talos-space-1) 0 var(--talos-space-2);min-height:0}
+.grp-h{display:flex;width:100%;align-items:center;gap:var(--talos-space-2);background:none;border:0;padding:var(--talos-space-3) var(--talos-space-4) var(--talos-space-1);cursor:pointer}
+.grp-h::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;rotate:45deg;translate:0 -2px;transition:rotate var(--talos-dur-fast)}
+.grp-h[aria-expanded=false]::before{rotate:-45deg;translate:0 0}
+.grp-h span:first-of-type{flex:1;text-align:left}
+.grp-h:hover{color:var(--talos-foreground)}
+.lay{display:flex;align-items:center;gap:var(--talos-space-2);padding:5px var(--talos-space-4);cursor:pointer;color:var(--talos-text-secondary)}
+.lay:hover{background:var(--talos-glass-bg)}
+.lay .t{flex:1}.ct{font:var(--talos-text-2xs) var(--talos-font-mono);color:var(--talos-text-tertiary)}
+.lay:has(:checked){color:var(--talos-text-primary)}
+.lay .sw,.lay .badge,.lay .lg{opacity:.4}.lay:has(:checked) :is(.sw,.badge,.lg){opacity:1}
 .lay .badge svg{width:11px;height:11px}
-.lay .badge{opacity:.4}.lay[aria-pressed=true] .badge{opacity:1}
+.lay .talos-switch{transform:scale(.8);transform-origin:right center}
+.sub,.legend{padding:2px var(--talos-space-4) 6px 38px;font-size:var(--talos-text-xs);color:var(--talos-text-secondary)}.sub div,.legend div{display:flex;align-items:center;gap:6px}
+.legend{padding:var(--talos-space-2) var(--talos-space-4);box-shadow:inset 0 -1px 0 var(--talos-edge-subtle)}.legend .note{display:block;margin-top:var(--talos-space-1)}
+.lg{display:inline-block;width:14px;height:9px;border:1px solid;flex:none;box-sizing:border-box}
+
+/* map labels, markers and the readout */
+#xy{position:fixed;bottom:var(--talos-space-2);left:50%;translate:-50% 0;white-space:nowrap;z-index:calc(var(--talos-z-overlay) - 2);--_fill:hsl(0 0% 0% / .8);--_edge:var(--talos-edge-subtle);color:var(--talos-foreground);font:var(--talos-text-xs) var(--talos-font-mono);padding:3px 10px;pointer-events:none}
+#xy:empty{display:none}
+.lbl,.site,.gate,.zlbl,.room{font:400 11px var(--talos-font-display);text-transform:uppercase;letter-spacing:var(--talos-tracking-hud-tight);text-shadow:var(--halo);white-space:nowrap;color:var(--talos-foreground)}
+.zlbl span{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:5px}.zlbl i{width:8px;height:8px;border:1px solid #000}
+.site,.gate{font-size:10px}.zlbl{font-weight:600}.room{color:var(--talos-text-secondary);letter-spacing:var(--talos-tracking-hud)}
+.glbl{color:var(--talos-text-tertiary);font:10px var(--talos-font-mono);text-shadow:var(--halo);white-space:nowrap}
+.badge{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1.5px solid;box-sizing:border-box;box-shadow:0 0 0 1px #000a;flex:none}
+.badge.card{border-radius:2px;border:1.5px solid #000;line-height:1;font:700 10px var(--talos-font-display);letter-spacing:0}
 .pin{border-radius:50%;border:3px solid;box-sizing:border-box;box-shadow:0 0 0 1px #000}
-.door.high{border-style:dashed;opacity:.6}
-.leaflet-container{background:#0b0c0e}
-.leaflet-container.under{background:#07080a}
-.leaflet-container img.leaflet-tile{mix-blend-mode:normal}
-.leaflet-popup-content{font:12px/1.45 system-ui}
-.plan img{image-rendering:auto}
+
+/* Leaflet chrome on talos tokens */
+.leaflet-container{background:var(--talos-surface-0);font-family:var(--talos-font-body)}
+.leaflet-container.under{background:var(--talos-surface-0)}
+.leaflet-bar{border:0!important;box-shadow:none!important}
+.leaflet-bar a,.leaflet-bar a:hover{background:var(--talos-hud-fill);color:var(--talos-foreground);border:1px solid var(--talos-edge-default)!important;border-radius:0!important;font:300 16px var(--talos-font-display)}
+.leaflet-bar a+a{margin-top:-1px}.leaflet-bar a:hover{background:var(--talos-surface-4);border-color:var(--talos-hud-edge-hot)!important}
+.leaflet-control-attribution{background:hsl(0 0% 0% / .6)!important;color:var(--talos-text-tertiary)}.leaflet-control-attribution a{color:var(--talos-text-secondary)}.leaflet-attribution-flag{display:none!important}
+.leaflet-popup-content-wrapper,.leaflet-tooltip{background:var(--talos-hud-fill);color:var(--talos-text-primary);border:1px solid var(--talos-edge-default);border-radius:0;box-shadow:var(--talos-shadow-float)}
+.leaflet-popup-tip{background:var(--talos-hud-fill);border:1px solid var(--talos-edge-default);box-shadow:none}
+.leaflet-tooltip{font:var(--talos-text-xs)/1.45 var(--talos-font-body)}.leaflet-tooltip::before{display:none}
+.leaflet-popup-content{font:var(--talos-text-xs)/1.5 var(--talos-font-body);margin:var(--talos-space-3) var(--talos-space-4)}
+.leaflet-popup-content .talos-table{margin-top:var(--talos-space-1);font-size:var(--talos-text-xs)}.leaflet-popup-content .talos-table td{padding:3px var(--talos-space-2) 3px 0}
+.leaflet-container a.leaflet-popup-close-button{color:var(--talos-text-secondary)}.leaflet-container a.leaflet-popup-close-button:hover{color:var(--talos-foreground)}
 
 @media (max-width:900px){
-  :root{--bar:96px}
-  #bar{flex-wrap:wrap;align-content:center;row-gap:6px;padding:6px 8px}
-  #bar h1 span{display:none}
-  #find{order:5;flex:1 1 100%}
-  .tb{padding:6px 10px}.seg button{padding:5px 9px}
+  :root{--bar:92px}
+  #bar{display:grid;grid-template:"brand acts" auto "find seg" auto / minmax(0,1fr) auto;align-content:center;gap:var(--talos-space-2);padding:var(--talos-space-2)}
+  #bar h1{grid-area:brand}#bar h1 span{display:none}
+  .acts{grid-area:acts}.acts .talos-kbd{display:none}
+  #find{grid-area:find;min-width:0}
+  #bar .talos-tabs--segmented{grid-area:seg}
+  #bar .talos-tabs--segmented .talos-tab{padding:var(--talos-space-2) var(--talos-space-2);letter-spacing:var(--talos-tracking-hud-tight)}
+  #guide,#layers{left:var(--talos-space-2);right:var(--talos-space-2);width:auto;bottom:var(--talos-space-2);max-height:none}
+  .thumbs{grid-template-columns:repeat(2,1fr)}
 }
 </style>
 </head><body>
 <header id="bar">
-  <h1><a href="/" title="The Moon DayZ map">The Moon <span>DayZ map</span></a></h1>
-  <div id="find"><input id="q" type="search" placeholder="Search a settlement, GPS 027 056 or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
-  <div class="seg" role="group" aria-label="Map level"><button data-mode="surface" aria-pressed="true" title="Surface map">Surface</button><button data-mode="under" aria-pressed="false" title="Underground moonrooms floor plan (U)">Underground</button></div>
-  <div class="acts"><button id="guide-btn" class="tb" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide</button><button id="layers-btn" class="tb" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers</button></div>
+  <h1 class="talos-hud"><a href="/" title="The Moon DayZ map">The Moon <span>DayZ map</span></a></h1>
+  <div id="find" class="talos-search"><span class="talos-search__icon" aria-hidden="true"></span><input id="q" class="talos-input talos-input--sm" type="search" placeholder="Place, GPS 027 056 or x z" aria-label="Search the map" autocomplete="off"><div id="qr" role="listbox"></div></div>
+  <div class="talos-tabs talos-tabs--segmented" role="group" aria-label="Map level"><button class="talos-tab" data-mode="surface" aria-current="true" title="Surface map (U)">Surface</button><button class="talos-tab" data-mode="under" aria-current="false" title="Underground moonrooms floor plan (U)">Underground</button></div>
+  <div class="acts"><button id="guide-btn" class="talos-button talos-button--sm talos-button--ghost" aria-expanded="false" aria-controls="guide" title="Guide (G)">Guide <kbd class="talos-kbd">G</kbd></button><button id="layers-btn" class="talos-button talos-button--sm talos-button--ghost" aria-expanded="false" aria-controls="layers" title="Layers and legend (L)">Layers <kbd class="talos-kbd">L</kbd></button></div>
 </header>
 <main>
 <div id="map" role="application" aria-label="Interactive map of The Moon"></div>
-<aside id="guide" class="pop" hidden aria-label="Guide">
-  <div class="pop-head"><nav id="tabs" role="tablist"><button role="tab" data-p="quest" aria-selected="true">Progression</button><button role="tab" data-p="cards">Keycards &amp; complex</button><button role="tab" data-p="term">Crash sites</button><button role="tab" data-p="about">About</button></nav><button class="x" data-close="guide" aria-label="Close guide">×</button></div>
-  <article id="quest" class="pane on"><h2>Progression on The Moon</h2><p class="lede">The order the mod's scripts imply. Nothing in the mod enforces it.</p><section class="stage"><h3><span class="n">1</span>Survive the surface</h3><p class="why">Your suit runs on oxygen. Everything else waits until you can refill it.</p><ol class="steps"><li>Refill O2 canisters and tanks at an <b>oxygen station</b> (20). Packs hold 1200 O2 and drain 1 per second (about 20 min), twice as fast with a suit leak. Canisters hold 600, the extended canister 1200, the expedition tank 1800. Refilling a pack from a canister does not work within 2 m of a station. <button class="go" data-show="oxygen" data-pts="943,3598;2310,4037;1872,5026;3779,3777;2574,5005;2591,5036;3842,4626;1129,5359;2045,6218;1157,6453;1456,7386;4543,5763;2588,6441;3042,7348;5033,7298;5965,6813;5954,7066;5945,7174;1947,8097;3095,7899">Show</button></li><li>Fill bottles and canteens at <b>water tanks</b> (15); you cannot drink from them directly. Hydration and nutrient sachets are given like an IV, so they work with the helmet on. <button class="go" data-show="water" data-pts="974,3569;1883,5022;3801,3745;2602,5036;2049,6150;3471,5243;3376,5477;4730,5426;3083,7324;4133,7358;5995,7041;5968,7143;5981,7350;1906,7867;3117,7867">Show</button></li><li>Wear the full kit: approved helmet, suit, a life-support pack with oxygen left, EVA boots and gloves, none ruined. Without it, and outside a pressurized hab, you lose 3 health and 7 shock per second after a 2 s grace (8 s after repairing a kit item). Shock stops at 26, just above knock-out.</li><li>Stay inside the <b>map boundary</b> (300 to 9700 m on both axes). Outside it the HUD reads RADIATION GRADIENT RISING and you lose 1.5 health per second, flat (about 67 s from full). It stops once you are back inside. <button class="go" data-show="bound" data-pts="300,300;9700,9700">Show</button></li><li>Bring a light into the <b>dark zones</b> (3): light is cut to almost nothing within the inner radius and fades out towards the edge. <button class="go" data-show="dark" data-pts="454,5702;4190,8133;4179,2298">Show</button></li><li><b>Moonfall</b> meteor showers: the first 2 to 3¾ h after a restart, then every 4 h, for 10 min (mod defaults; a server can change them). Get under a building, large item or vehicle within 30 m above your head, or take about 3 health and damage to every worn item every 15 to 25 s, plus heavy pain.</li></ol></section><section class="stage"><h3><span class="n">2</span>Gear up</h3><p class="why">Loot spawners are fixed props. What they drop is set by the server, which is not in the client files.</p><ol class="steps"><li>Weapons spawners (90). <button class="go" data-show="loot_weapons" data-pts="974,1161;998,1170;1021,1247;934,1300;912,1324;918,1330;937,1324;876,2989;882,2982;869,3027;930,3033;863,3041;892,3041;2266,3999;2157,4038;2120,4038;2191,4001;2227,4036;2156,4072;2227,4072;2266,4038;428,5683;433,5680;479,5684;428,5732;478,5732;482,5683;482,5733;1150,6070;1154,6077;1192,6079;1185,6070;1149,6113;1186,6105;1184,6114;1232,6110;1116,6468;1118,6505;1118,6540;1151,6506;1190,6506;1229,6505;1191,6540;1154,6577;1190,6578;1594,6467;1593,6505;1553,6539;1590,6575;2555,6467;2520,6540;2631,6469;2590,6506;2590,6538;2751,6496;2746,6492;2747,6497;2752,6545;2747,6542;2747,6547;2631,6576;4101,6707;4115,6711;4095,6708;4112,6705;4144,6716;4133,6711;4137,6710;4148,6721;4157,6731;4156,6725;4153,6798;4138,6809;4145,6805;4168,6759;4166,6748;4166,6778;4168,6766;1220,8151;1224,8150;1792,8018;4157,8199;4160,8194;4210,8194;4208,8199;4158,8326;4156,8322;4161,8325;4210,8322;4207,8326">Show</button></li><li>Clothes spawners (54). <button class="go" data-show="loot_clothes" data-pts="999,1166;978,1161;1021,1243;935,1296;913,1327;922,1329;938,1321;880,2988;885,2983;870,3024;865,3038;892,3038;927,3035;2186,3997;2261,3995;2116,4034;2153,4034;2223,4032;2152,4068;2223,4068;2262,4034;1113,6033;1119,6041;1118,6071;1154,6039;1186,6033;1188,6075;1228,6041;1119,6105;1115,6142;1228,6114;1150,6143;1152,6152;1188,6151;1225,6149;1111,6464;1114,6501;1114,6536;1147,6502;1186,6502;1225,6501;1187,6536;1150,6573;1186,6574;1590,6463;1589,6501;1549,6535;1586,6571;2551,6463;2516,6536;2627,6465;2586,6503;2586,6534;2627,6572">Show</button></li><li>Loot crates (55), added in the 2026-12-09 build. <button class="go" data-show="crate" data-pts="2303,4011;2300,4011;2349,4059;2349,4056;2307,4092;2305,4092;3836,4633;3839,4633;3797,4677;3797,4670;3839,4715;3839,4718;3882,4677;3882,4680;7018,3132;7022,3125;7016,3132;7022,3122;8313,4159;8312,4153;8313,4161;2501,6506;2501,6496;2501,6537;2501,6534;2592,6448;2589,6448;2778,6780;2776,6781;2778,6784;4334,6750;4336,6750;4393,6750;4391,6750;4437,6750;4447,6749;8557,5341;8559,5339;8557,5336;8536,7539;8538,7542;8536,7543;1690,7830;1692,7835;1690,7834;1947,7800;2025,7839;2022,7839;2204,7714;2221,7716;2201,7723;2204,7724;2128,7843;8087,8815;8086,8817">Show</button></li><li>Tools, pinchbar and container spawners (46). <button class="go" data-show="loot_tools" data-pts="979,1158;996,1164;1018,1242;935,1294;938,1319;915,1323;923,1326;881,2985;887,2981;863,3036;867,3022;889,3037;928,3038;2116,4070;2263,4106;1118,6036;1113,6078;1112,6071;1150,6034;1189,6038;1183,6038;1222,6038;1230,6034;1149,6041;1226,6073;1229,6079;1220,6078;1111,6105;1117,6113;1118,6147;1149,6108;1153,6115;1150,6103;1192,6104;1228,6106;1152,6146;1147,6147;1187,6146;1191,6141;1184,6141;1230,6141;1229,6150;1223,6143;1113,6462;2549,6501;2515,6570">Show</button></li></ol></section><section class="stage"><h3><span class="n">3</span>Build an oxygen base (electrolyzer)</h3><p class="why">A burning electrolyzer pressurizes a hab: no O2 drain, no suit needed, and the medical and washing actions that only work in a hab.</p><ol class="steps"><li>Find <b>Thermal Lining</b> and an <b>Electrode Lattice</b> as loot and combine them: <i>Assemble Electrolysis Cradle</i>.</li><li>Dig <b>Consolidated Regolith</b> with any digging tool (<i>Collect regolith</i>); it works on any ground.</li><li>Go to a <b>pressurizable hab</b> (hab_online_single, 26). Each has one <b>fire point</b> about 5 m from it, the only place the electrolyzer can stand. With the cradle in your hands, place it on the fire point: that builds the Molten Regolith Electrolyzer. <button class="go" data-show="hab,firepoint" data-pts="1924,4048;1754,5022;3828,3770;3829,4406;2718,4597;1129,5309;2106,5137;2182,5791;2076,6176;2080,6726;1162,7069;2821,5739;3294,5478;4723,5458;3286,6036;3814,6014;4530,6237;3444,6491;4519,6475;4156,7330;4425,7308;5158,5775;5474,6660;5994,7169;1900,7841;3145,7893">Show</button></li><li>Put regolith in the <b>Chamber</b> slot and light it with a Plasma Spark Initiator, a blowtorch or another igniter (the hand drill does not work).</li><li>The hab holds air while the electrolyzer burns. Never have an outer and an inner door open at once: opening an outer door closes the inner one first.</li><li>Hab-only: pills, saline, blood, splints, sewing, disinfecting and washing. Bandages, rags, morphine, epinephrine and injectors work anywhere. Med habs (land_medhab) are plain buildings and do not pressurize.</li></ol></section><section class="stage"><h3><span class="n">4</span>Grow food</h3><p class="why">Cultivation modules need a burning electrolyzer within 15 m.</p><ol class="steps"><li>Deploy a <b>Cultivation Module</b> from its kit within 15 m of your burning electrolyzer. <button class="go" data-show="hab" data-pts="1924,4048;1754,5022;3828,3770;3829,4406;2718,4597;1129,5309;2106,5137;2182,5791;2076,6176;2080,6726;1162,7069;2821,5739;3294,5478;4723,5458;3286,6036;3814,6014;4530,6237;3444,6491;4519,6475;4156,7330;4425,7308;5158,5775;5474,6660;5994,7169;1900,7841;3145,7893">Show habs</button></li><li>Plant seed capsules: tomato, pepper, pumpkin, zucchini, cannabis.</li><li>The <b>EVA Packet Processor</b> (9V battery, 5 energy per pack) turns an Electrolyte Capsule into a Hydration Pack, a Nutrient Capsule into a Nutrient Gel Pack, or both into a Total Parenteral Pack.</li></ol></section><section class="stage"><h3><span class="n">5</span>Track the lander crashes</h3><p class="why">Lander wrecks (USSR, USSR crashed, NASA) spawn as server events, mostly at 9 listed sites. Terminals tell you where one is live.</p><ol class="steps"><li>Visit a <b>crash-locator terminal</b> (7). Within 300 m it shows the nearest live wreck up to 1500 m away. <button class="go" data-show="terminal" data-pts="972,3579;2309,4033;1114,5313;2565,6439;4429,7323;1917,7867;1200,8383">Show</button></li><li>Read the two large numbers under <b>CONTACT</b> and enter them in the <b>Crash sites</b> tab: each listed site has its own fixed screen.</li><li>Dashes (POSITION UNRESOLVED) mean a wreck more than 75 m from every listed site; NO PERSISTENT RETURN means nothing within 1500 m. <button class="go" data-show="sites" data-pts="2775,3549;3772,3783;743,3335;692,4173;2407,8138;3073,2876;1302,3342;884,3235;2478,5226">Show sites</button></li></ol></section><section class="stage"><h3><span class="n">6</span>The dust storm and the portal gates</h3><p class="why">One dust storm per restart, at a random moment 2 to 3 h after start, 15 min long including fade in and out (mod defaults). It needs no minimum number of players online and does no harm, but turns the screen grey. It crosses the map from east to west along the middle (z 5120).</p><ol class="steps"><li>Wait at a <b>portal gate</b> (3). A gate opens when the storm front passes over it: 1 min spin-up, then 2 min teleporting. In order: Gate 3 · Blind Fall, Gate 2 · Deep Vein, Gate 1 · The Drop. Storm music starts when the edge is within 3 km. <button class="go" data-show="gates" data-pts="2367,5597;3995,7267;5240,5113">Show</button></li><li>Walk into the beam from the <b>front</b> of the ring; from behind nothing happens. Not in a vehicle, and not unconscious.</li><li>Each gate has its own dark <b>arrival room</b> on the east side of the moonrooms. <button class="go" data-show="u_arrival" data-pts="9607,835;9607,790;9607,745">Show plan</button></li><li>To get out, walk into your room's <b>plume beam</b> (always on): it drops you at one of its surface points (5 by default). <button class="go" data-show="plumes" data-pts="5373,4902;5404,4848;5278,4853;5165,4878;5093,4901;4515,7649;4516,7613;4605,7601;4487,7564;4664,7559;4755,5994;4748,5918;4786,5893;4761,5836;4808,5963">Show</button></li></ol></section><section class="stage"><h3><span class="n">7</span>Moonrooms and the LTV1</h3><p class="why">Keycards from the dark zones open the doors of the underground complex. The <b>Keycards &amp; complex</b> tab has the floor plan and a route per card.</p></section></article>
+<aside id="guide" class="pop glass-panel" hidden aria-label="Guide"><div class="glass-panel-content">
+  <div class="pop-head"><nav id="tabs" class="talos-tabs" role="tablist"><button class="talos-tab" role="tab" data-p="quest" aria-selected="true">Progression</button><button class="talos-tab" role="tab" data-p="cards" aria-selected="false">Keycards &amp; complex</button><button class="talos-tab" role="tab" data-p="term" aria-selected="false">Crash sites</button><button class="talos-tab" role="tab" data-p="about" aria-selected="false">About</button></nav><button class="x talos-button talos-button--xs talos-button--ghost" data-close="guide" aria-label="Close guide">×</button></div>
+  <article id="quest" class="pane on"><h2>Progression on The Moon</h2><p class="lede">The order the mod's scripts imply. Nothing in the mod enforces it.</p><section class="stage"><h3><span class="n">1</span>Survive the surface</h3><p class="why">Your suit runs on oxygen. Everything else waits until you can refill it.</p><ol class="steps"><li>Refill O2 canisters and tanks at an <b>oxygen station</b> (20). Packs hold 1200 O2 and drain 1 per second (about 20 min), twice as fast with a suit leak. Canisters hold 600, the extended canister 1200, the expedition tank 1800. Refilling a pack from a canister does not work within 2 m of a station. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="oxygen" data-pts="943,3598;2310,4037;1872,5026;3779,3777;2574,5005;2591,5036;3842,4626;1129,5359;2045,6218;1157,6453;1456,7386;4543,5763;2588,6441;3042,7348;5033,7298;5965,6813;5954,7066;5945,7174;1947,8097;3095,7899">Show</button></li><li>Fill bottles and canteens at <b>water tanks</b> (15); you cannot drink from them directly. Hydration and nutrient sachets are given like an IV, so they work with the helmet on. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="water" data-pts="974,3569;1883,5022;3801,3745;2602,5036;2049,6150;3471,5243;3376,5477;4730,5426;3083,7324;4133,7358;5995,7041;5968,7143;5981,7350;1906,7867;3117,7867">Show</button></li><li>Wear the full kit: approved helmet, suit, a life-support pack with oxygen left, EVA boots and gloves, none ruined. Without it, and outside a pressurized hab, you lose 3 health and 7 shock per second after a 2 s grace (8 s after repairing a kit item). Shock stops at 26, just above knock-out.</li><li>Stay inside the <b>map boundary</b> (300 to 9700 m on both axes). Outside it the HUD reads RADIATION GRADIENT RISING and you lose 1.5 health per second, flat (about 67 s from full). It stops once you are back inside. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="bound" data-pts="300,300;9700,9700">Show</button></li><li>Bring a light into the <b>dark zones</b> (3): light is cut to almost nothing within the inner radius and fades out towards the edge. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="dark" data-pts="454,5702;4190,8133;4179,2298">Show</button></li><li><b>Moonfall</b> meteor showers: the first 2 to 3¾ h after a restart, then every 4 h, for 10 min (mod defaults; a server can change them). Get under a building, large item or vehicle within 30 m above your head, or take about 3 health and damage to every worn item every 15 to 25 s, plus heavy pain.</li></ol></section><section class="stage"><h3><span class="n">2</span>Gear up</h3><p class="why">Loot spawners are fixed props. What they drop is set by the server, which is not in the client files.</p><ol class="steps"><li>Weapons spawners (90). <button class="go talos-button talos-button--xs talos-button--secondary" data-show="loot_weapons" data-pts="974,1161;998,1170;1021,1247;934,1300;912,1324;918,1330;937,1324;876,2989;882,2982;869,3027;930,3033;863,3041;892,3041;2266,3999;2157,4038;2120,4038;2191,4001;2227,4036;2156,4072;2227,4072;2266,4038;428,5683;433,5680;479,5684;428,5732;478,5732;482,5683;482,5733;1150,6070;1154,6077;1192,6079;1185,6070;1149,6113;1186,6105;1184,6114;1232,6110;1116,6468;1118,6505;1118,6540;1151,6506;1190,6506;1229,6505;1191,6540;1154,6577;1190,6578;1594,6467;1593,6505;1553,6539;1590,6575;2555,6467;2520,6540;2631,6469;2590,6506;2590,6538;2751,6496;2746,6492;2747,6497;2752,6545;2747,6542;2747,6547;2631,6576;4101,6707;4115,6711;4095,6708;4112,6705;4144,6716;4133,6711;4137,6710;4148,6721;4157,6731;4156,6725;4153,6798;4138,6809;4145,6805;4168,6759;4166,6748;4166,6778;4168,6766;1220,8151;1224,8150;1792,8018;4157,8199;4160,8194;4210,8194;4208,8199;4158,8326;4156,8322;4161,8325;4210,8322;4207,8326">Show</button></li><li>Clothes spawners (54). <button class="go talos-button talos-button--xs talos-button--secondary" data-show="loot_clothes" data-pts="999,1166;978,1161;1021,1243;935,1296;913,1327;922,1329;938,1321;880,2988;885,2983;870,3024;865,3038;892,3038;927,3035;2186,3997;2261,3995;2116,4034;2153,4034;2223,4032;2152,4068;2223,4068;2262,4034;1113,6033;1119,6041;1118,6071;1154,6039;1186,6033;1188,6075;1228,6041;1119,6105;1115,6142;1228,6114;1150,6143;1152,6152;1188,6151;1225,6149;1111,6464;1114,6501;1114,6536;1147,6502;1186,6502;1225,6501;1187,6536;1150,6573;1186,6574;1590,6463;1589,6501;1549,6535;1586,6571;2551,6463;2516,6536;2627,6465;2586,6503;2586,6534;2627,6572">Show</button></li><li>Loot crates (55), added in the 2026-12-09 build. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="crate" data-pts="2303,4011;2300,4011;2349,4059;2349,4056;2307,4092;2305,4092;3836,4633;3839,4633;3797,4677;3797,4670;3839,4715;3839,4718;3882,4677;3882,4680;7018,3132;7022,3125;7016,3132;7022,3122;8313,4159;8312,4153;8313,4161;2501,6506;2501,6496;2501,6537;2501,6534;2592,6448;2589,6448;2778,6780;2776,6781;2778,6784;4334,6750;4336,6750;4393,6750;4391,6750;4437,6750;4447,6749;8557,5341;8559,5339;8557,5336;8536,7539;8538,7542;8536,7543;1690,7830;1692,7835;1690,7834;1947,7800;2025,7839;2022,7839;2204,7714;2221,7716;2201,7723;2204,7724;2128,7843;8087,8815;8086,8817">Show</button></li><li>Tools, pinchbar and container spawners (46). <button class="go talos-button talos-button--xs talos-button--secondary" data-show="loot_tools" data-pts="979,1158;996,1164;1018,1242;935,1294;938,1319;915,1323;923,1326;881,2985;887,2981;863,3036;867,3022;889,3037;928,3038;2116,4070;2263,4106;1118,6036;1113,6078;1112,6071;1150,6034;1189,6038;1183,6038;1222,6038;1230,6034;1149,6041;1226,6073;1229,6079;1220,6078;1111,6105;1117,6113;1118,6147;1149,6108;1153,6115;1150,6103;1192,6104;1228,6106;1152,6146;1147,6147;1187,6146;1191,6141;1184,6141;1230,6141;1229,6150;1223,6143;1113,6462;2549,6501;2515,6570">Show</button></li></ol></section><section class="stage"><h3><span class="n">3</span>Build an oxygen base (electrolyzer)</h3><p class="why">A burning electrolyzer pressurizes a hab: no O2 drain, no suit needed, and the medical and washing actions that only work in a hab.</p><ol class="steps"><li>Find <b>Thermal Lining</b> and an <b>Electrode Lattice</b> as loot and combine them: <i>Assemble Electrolysis Cradle</i>.</li><li>Dig <b>Consolidated Regolith</b> with any digging tool (<i>Collect regolith</i>); it works on any ground.</li><li>Go to a <b>pressurizable hab</b> (hab_online_single, 26). Each has one <b>fire point</b> about 5 m from it, the only place the electrolyzer can stand. With the cradle in your hands, place it on the fire point: that builds the Molten Regolith Electrolyzer. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="hab,firepoint" data-pts="1924,4048;1754,5022;3828,3770;3829,4406;2718,4597;1129,5309;2106,5137;2182,5791;2076,6176;2080,6726;1162,7069;2821,5739;3294,5478;4723,5458;3286,6036;3814,6014;4530,6237;3444,6491;4519,6475;4156,7330;4425,7308;5158,5775;5474,6660;5994,7169;1900,7841;3145,7893">Show</button></li><li>Put regolith in the <b>Chamber</b> slot and light it with a Plasma Spark Initiator, a blowtorch or another igniter (the hand drill does not work).</li><li>The hab holds air while the electrolyzer burns. Never have an outer and an inner door open at once: opening an outer door closes the inner one first.</li><li>Hab-only: pills, saline, blood, splints, sewing, disinfecting and washing. Bandages, rags, morphine, epinephrine and injectors work anywhere. Med habs (land_medhab) are plain buildings and do not pressurize.</li></ol></section><section class="stage"><h3><span class="n">4</span>Grow food</h3><p class="why">Cultivation modules need a burning electrolyzer within 15 m.</p><ol class="steps"><li>Deploy a <b>Cultivation Module</b> from its kit within 15 m of your burning electrolyzer. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="hab" data-pts="1924,4048;1754,5022;3828,3770;3829,4406;2718,4597;1129,5309;2106,5137;2182,5791;2076,6176;2080,6726;1162,7069;2821,5739;3294,5478;4723,5458;3286,6036;3814,6014;4530,6237;3444,6491;4519,6475;4156,7330;4425,7308;5158,5775;5474,6660;5994,7169;1900,7841;3145,7893">Show habs</button></li><li>Plant seed capsules: tomato, pepper, pumpkin, zucchini, cannabis.</li><li>The <b>EVA Packet Processor</b> (9V battery, 5 energy per pack) turns an Electrolyte Capsule into a Hydration Pack, a Nutrient Capsule into a Nutrient Gel Pack, or both into a Total Parenteral Pack.</li></ol></section><section class="stage"><h3><span class="n">5</span>Track the lander crashes</h3><p class="why">Lander wrecks (USSR, USSR crashed, NASA) spawn as server events, mostly at 9 listed sites. Terminals tell you where one is live.</p><ol class="steps"><li>Visit a <b>crash-locator terminal</b> (7). Within 300 m it shows the nearest live wreck up to 1500 m away. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="terminal" data-pts="972,3579;2309,4033;1114,5313;2565,6439;4429,7323;1917,7867;1200,8383">Show</button></li><li>Read the two large numbers under <b>CONTACT</b> and enter them in the <b>Crash sites</b> tab: each listed site has its own fixed screen.</li><li>Dashes (POSITION UNRESOLVED) mean a wreck more than 75 m from every listed site; NO PERSISTENT RETURN means nothing within 1500 m. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="sites" data-pts="2775,3549;3772,3783;743,3335;692,4173;2407,8138;3073,2876;1302,3342;884,3235;2478,5226">Show sites</button></li></ol></section><section class="stage"><h3><span class="n">6</span>The dust storm and the portal gates</h3><p class="why">One dust storm per restart, at a random moment 2 to 3 h after start, 15 min long including fade in and out (mod defaults). It needs no minimum number of players online and does no harm, but turns the screen grey. It crosses the map from east to west along the middle (z 5120).</p><ol class="steps"><li>Wait at a <b>portal gate</b> (3). A gate opens when the storm front passes over it: 1 min spin-up, then 2 min teleporting. In order: Gate 3 · Blind Fall, Gate 2 · Deep Vein, Gate 1 · The Drop. Storm music starts when the edge is within 3 km. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="gates" data-pts="2367,5597;3995,7267;5240,5113">Show</button></li><li>Walk into the beam from the <b>front</b> of the ring; from behind nothing happens. Not in a vehicle, and not unconscious.</li><li>Each gate has its own dark <b>arrival room</b> on the east side of the moonrooms. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="u_arrival" data-pts="9607,835;9607,790;9607,745">Show plan</button></li><li>To get out, walk into your room's <b>plume beam</b> (always on): it drops you at one of its surface points (5 by default). <button class="go talos-button talos-button--xs talos-button--secondary" data-show="plumes" data-pts="5373,4902;5404,4848;5278,4853;5165,4878;5093,4901;4515,7649;4516,7613;4605,7601;4487,7564;4664,7559;4755,5994;4748,5918;4786,5893;4761,5836;4808,5963">Show</button></li></ol></section><section class="stage"><h3><span class="n">7</span>Moonrooms and the LTV1</h3><p class="why">Keycards from the dark zones open the doors of the underground complex. The <b>Keycards &amp; complex</b> tab has the floor plan and a route per card.</p></section></article>
   <article id="cards" class="pane"><h2>Keycards and the moonrooms</h2><section class="stage"><h3>The floor plan</h3><p class="why">The moonrooms lie under the south-east corner (GPS 095 094). Three corridors run east to west: north, middle and south wing, joined by a west and an east connector. The three arrival rooms are at the east end of each wing, the LTV1 hall is south of the south wing.</p>
-    <p><button class="go" data-show="moonrooms" data-pts="9440,690;9615,845">Open the floor plan</button></p>
-    <p>The corridors are open from every arrival room. Each keycard door leads into one locked room: <span class="sw" style="background:#ffd600"></span>8 Marginis, <span class="sw" style="background:#ff1744"></span>9 Crisium, <span class="sw" style="background:#00e676"></span>5 Imbrium, <span class="sw" style="background:#2979ff"></span>1 Vaporum (the LTV1 hall). The plan tints each room in the colour of the card that opens it.</p><p class="note">Cut 1.2 m above the floor from the segment models in moonrooms.pbo; doors read from the placed keycard and button door objects.</p></section><section class="stage"><h3>A keycard run</h3><ol class="steps"><li>Get the card in its <b>dark zone</b>. Bring a light.</li><li>Go to the nearest <b>portal gate</b> and wait for the <b>dust storm</b> to pass over it.</li><li>Walk into the beam from the <b>front</b>. You land in that gate's arrival room, in the dark.</li><li>Press the <b>button</b> on the arrival room door (it only works from the arrival side), then find a door of your card's colour and <b>swipe at the reader</b>.</li><li>Out: walk into your arrival room's <b>plume beam</b>; it puts you on the surface.</li></ol></section><section class="card" style="--c:#ffd600"><h3><span class="sw" style="background:#ffd600"></span>L1 Marginis <span class="note">yellow</span></h3><dl>
+    <p><button class="go talos-button talos-button--xs talos-button--secondary" data-show="moonrooms" data-pts="9440,690;9615,845">Open the floor plan</button></p>
+    <p>The corridors are open from every arrival room. Each keycard door leads into one locked room: <span class="sw" style="background:#ffd600"></span>8 Marginis, <span class="sw" style="background:#ff1744"></span>9 Crisium, <span class="sw" style="background:#00e676"></span>5 Imbrium, <span class="sw" style="background:#2979ff"></span>1 Vaporum (the LTV1 hall). The plan tints each room in the colour of the card that opens it.</p><p class="note">Cut 1.2 m above the floor from the segment models in moonrooms.pbo; doors read from the placed keycard and button door objects.</p></section><section class="stage"><h3>A keycard run</h3><ol class="steps"><li>Get the card in its <b>dark zone</b>. Bring a light.</li><li>Go to the nearest <b>portal gate</b> and wait for the <b>dust storm</b> to pass over it.</li><li>Walk into the beam from the <b>front</b>. You land in that gate's arrival room, in the dark.</li><li>Press the <b>button</b> on the arrival room door (it only works from the arrival side), then find a door of your card's colour and <b>swipe at the reader</b>.</li><li>Out: walk into your arrival room's <b>plume beam</b>; it puts you on the surface.</li></ol></section><section class="card" style="--c:#ffd600"><h3><span class="sw" style="background:#ffd600"></span>L1 Marginis <span class="note">yellow</span></h3><dl class="talos-dl">
       <dt>Cards</dt><dd>3 spawners inside dark zone 1 (GPS 004 045)</dd>
       <dt>Gate</dt><dd>Gate 1 · The Drop, 1915 m from the zone (GPS 023 046)</dd>
       <dt>Doors</dt><dd>10 in the moonrooms; 1 of them sit above the corridor ceiling and look unreachable</dd></dl>
-      <p><button class="go" data-show="key1,dark" data-pts="432,5683;478,5729;483,5681">Spawners</button> <button class="go" data-show="gates,dark" data-pts="454,5702;2367,5597">Gate</button> <button class="go" data-show="u_l1" data-pts="9439,788;9463,742;9456,742;9456,745;9516,834;9542,747;9533,786;9523,785;9525,836;9566,791">Rooms and doors</button></p></section><section class="card" style="--c:#ff1744"><h3><span class="sw" style="background:#ff1744"></span>L2 Crisium <span class="note">red</span></h3><dl>
+      <p><button class="go talos-button talos-button--xs talos-button--secondary" data-show="key1,dark" data-pts="432,5683;478,5729;483,5681">Spawners</button> <button class="go talos-button talos-button--xs talos-button--secondary" data-show="gates,dark" data-pts="454,5702;2367,5597">Gate</button> <button class="go talos-button talos-button--xs talos-button--secondary" data-show="u_l1" data-pts="9439,788;9463,742;9456,742;9456,745;9516,834;9542,747;9533,786;9523,785;9525,836;9566,791">Rooms and doors</button></p></section><section class="card" style="--c:#ff1744"><h3><span class="sw" style="background:#ff1744"></span>L2 Crisium <span class="note">red</span></h3><dl class="talos-dl">
       <dt>Cards</dt><dd>5 spawners inside dark zone 2 (GPS 041 021)</dd>
       <dt>Gate</dt><dd>Gate 2 · Deep Vein, 888 m from the zone (GPS 039 029)</dd>
       <dt>Doors</dt><dd>10 in the moonrooms; 1 of them sit above the corridor ceiling and look unreachable</dd></dl>
-      <p><button class="go" data-show="key2,dark" data-pts="4161,8198;4211,8199;4156,8374;4206,8322;4206,8372">Spawners</button> <button class="go" data-show="gates,dark" data-pts="4190,8133;3995,7267">Gate</button> <button class="go" data-show="u_l2" data-pts="9439,742;9449,747;9463,791;9477,834;9514,742;9520,786;9496,831;9535,742;9521,785;9585,786">Rooms and doors</button></p></section><section class="card" style="--c:#00e676"><h3><span class="sw" style="background:#00e676"></span>L3 Imbrium <span class="note">green</span></h3><dl>
+      <p><button class="go talos-button talos-button--xs talos-button--secondary" data-show="key2,dark" data-pts="4161,8198;4211,8199;4156,8374;4206,8322;4206,8372">Spawners</button> <button class="go talos-button talos-button--xs talos-button--secondary" data-show="gates,dark" data-pts="4190,8133;3995,7267">Gate</button> <button class="go talos-button talos-button--xs talos-button--secondary" data-show="u_l2" data-pts="9439,742;9449,747;9463,791;9477,834;9514,742;9520,786;9496,831;9535,742;9521,785;9585,786">Rooms and doors</button></p></section><section class="card" style="--c:#00e676"><h3><span class="sw" style="background:#00e676"></span>L3 Imbrium <span class="note">green</span></h3><dl class="talos-dl">
       <dt>Cards</dt><dd>6 spawners inside dark zone 3 (GPS 041 079)</dd>
       <dt>Gate</dt><dd>Gate 3 · Blind Fall, 3008 m from the zone (GPS 052 051)</dd>
       <dt>Doors</dt><dd>10 in the moonrooms; 1 of them sit above the corridor ceiling and look unreachable</dd></dl>
-      <p><button class="go" data-show="key3,dark" data-pts="4152,2187;4157,2232;4202,2187;4202,2364;4152,2412;4203,2413">Spawners</button> <button class="go" data-show="gates,dark" data-pts="4179,2298;5240,5113">Gate</button> <button class="go" data-show="u_l3" data-pts="9468,747;9476,794;9476,827;9509,747;9501,747;9519,785;9483,791;9483,831;9559,786;9553,780">Rooms and doors</button></p></section><section class="card" style="--c:#2979ff"><h3><span class="sw" style="background:#2979ff"></span>L4 Vaporum <span class="note">blue</span></h3><dl>
+      <p><button class="go talos-button talos-button--xs talos-button--secondary" data-show="key3,dark" data-pts="4152,2187;4157,2232;4202,2187;4202,2364;4152,2412;4203,2413">Spawners</button> <button class="go talos-button talos-button--xs talos-button--secondary" data-show="gates,dark" data-pts="4179,2298;5240,5113">Gate</button> <button class="go talos-button talos-button--xs talos-button--secondary" data-show="u_l3" data-pts="9468,747;9476,794;9476,827;9509,747;9501,747;9519,785;9483,791;9483,831;9559,786;9553,780">Rooms and doors</button></p></section><section class="card" style="--c:#2979ff"><h3><span class="sw" style="background:#2979ff"></span>L4 Vaporum <span class="note">blue</span></h3><dl class="talos-dl">
       <dt>Cards</dt><dd>6 spawners outside the dark zones, near Antigone, Blind Fall, Pioneer's Gate</dd>
       <dt>Gate</dt><dd>the one nearest the spawner you loot</dd>
       <dt>Doors</dt><dd>2 in the moonrooms, both into the <b>LTV1 hall</b></dd></dl>
-      <p><button class="go" data-show="key4,dark" data-pts="938,1322;7017,3131;8312,4160;8559,5340;8538,7543;8087,8817">Spawners</button>  <button class="go" data-show="u_l4" data-pts="9473,711;9550,711">Rooms and doors</button></p></section><section class="stage"><h3>Door rules</h3><ul class="steps">
+      <p><button class="go talos-button talos-button--xs talos-button--secondary" data-show="key4,dark" data-pts="938,1322;7017,3131;8312,4160;8559,5340;8538,7543;8087,8817">Spawners</button>  <button class="go talos-button talos-button--xs talos-button--secondary" data-show="u_l4" data-pts="9473,711;9550,711">Rooms and doors</button></p></section><section class="stage"><h3>Door rules</h3><ul class="steps">
     <li>A card opens only doors of its own colour; a higher card does not open lower doors. Cards are not used up, but a ruined card cannot swipe. Lockpicks do not fit.</li>
     <li>A swiped door stays unlocked for everyone, also across restarts; anyone can close it again.</li>
-    <li>Every keycard and button door relocks once a dust storm has ended, no storm or gate is active and no living player is inside. Whoever was seen inside before that reset and logs back in is moved up to a plume exit.</li></ul></section><section class="stage"><h3>End-game: fly the LTV1 "Selene"</h3><ol class="steps"><li>Get a <b style="color:#2979ff">Vaporum (blue)</b> card and open one of the two blue doors into the <b>LTV1 hall</b> under the vertical tunnel. <button class="go" data-show="u_l4,u_ltv1" data-pts="9512,700;9473,711;9550,711">Show pad</button></li><li>It spawns empty when the pad is clear, nobody is within 38 m and fewer than 5 exist. Bring a <b>Sealed Power Cell</b> (8 kg) from a sealed cell spawner near Undercroft for the Power Cell slot; the Rover Power Cell does not fit. <button class="go" data-show="sealed" data-pts="4099,6705;4144,6720;4164,6761">Show</button></li><li>Fill the four <b>Regolith Hoppers</b> with consolidated regolith (3 each, 12 total). A piece lasts about 250 s of steady hover, so a full load is about 50 min; boosting burns more than twice as fast, idling on the pad a third. The piece being burned is lost on a restart.</li><li>With both doors shut and the engine on, the cabin is pressurized. The cell cannot be removed while the engine runs.</li><li>Fly out through the vertical tunnel: cruise 20 m/s, boost 45 m/s. Taking it off the pad relocks both blue doors and lets a new one spawn.</li></ol></section></article>
+    <li>Every keycard and button door relocks once a dust storm has ended, no storm or gate is active and no living player is inside. Whoever was seen inside before that reset and logs back in is moved up to a plume exit.</li></ul></section><section class="stage"><h3>End-game: fly the LTV1 "Selene"</h3><ol class="steps"><li>Get a <b style="color:#2979ff">Vaporum (blue)</b> card and open one of the two blue doors into the <b>LTV1 hall</b> under the vertical tunnel. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="u_l4,u_ltv1" data-pts="9512,700;9473,711;9550,711">Show pad</button></li><li>It spawns empty when the pad is clear, nobody is within 38 m and fewer than 5 exist. Bring a <b>Sealed Power Cell</b> (8 kg) from a sealed cell spawner near Undercroft for the Power Cell slot; the Rover Power Cell does not fit. <button class="go talos-button talos-button--xs talos-button--secondary" data-show="sealed" data-pts="4099,6705;4144,6720;4164,6761">Show</button></li><li>Fill the four <b>Regolith Hoppers</b> with consolidated regolith (3 each, 12 total). A piece lasts about 250 s of steady hover, so a full load is about 50 min; boosting burns more than twice as fast, idling on the pad a third. The piece being burned is lost on a restart.</li><li>With both doors shut and the engine on, the cabin is pressurized. The cell cannot be removed while the engine runs.</li><li>Fly out through the vertical tunnel: cruise 20 m/s, boost 45 m/s. Taking it off the pad relocks both blue doors and lets a new one spawn.</li></ol></section></article>
   <article id="term" class="pane"><h2>Crash terminals and sites</h2><p class="lede">Each listed site has its own fixed terminal screen. Type the two large numbers under <b>CONTACT</b>.</p>
-    <form id="decode" class="row"><input id="fa" inputmode="decimal" placeholder="0.27" aria-label="First number"><input id="fb" inputmode="decimal" placeholder="0.66" aria-label="Second number"><button class="go">Find</button></form><div id="decr" class="note"></div>
-    <h3>Site screens</h3><div class="thumbs"><figure data-x="2775.405" data-z="3549.406"><img src="screens/screen_site01.jpg" alt="Terminal screen for crash Site01: 0.27 0.66" loading="lazy" width="256" height="512"><figcaption>Site01: <b>0.27 0.66</b></figcaption></figure><figure data-x="3772.436" data-z="3783.298"><img src="screens/screen_site02.jpg" alt="Terminal screen for crash Site02: 0.37 0.64" loading="lazy" width="256" height="512"><figcaption>Site02: <b>0.37 0.64</b></figcaption></figure><figure data-x="742.864" data-z="3335.278"><img src="screens/screen_site03.jpg" alt="Terminal screen for crash Site03: 0.07 0.69" loading="lazy" width="256" height="512"><figcaption>Site03: <b>0.07 0.69</b></figcaption></figure><figure data-x="691.984" data-z="4173.294"><img src="screens/screen_site04.jpg" alt="Terminal screen for crash Site04: 0.06 0.6" loading="lazy" width="256" height="512"><figcaption>Site04: <b>0.06 0.60</b></figcaption></figure><figure data-x="2407.108" data-z="8138.367"><img src="screens/screen_site05.jpg" alt="Terminal screen for crash Site05: 0.24 0.21" loading="lazy" width="256" height="512"><figcaption>Site05: <b>0.24 0.21</b></figcaption></figure><figure data-x="3072.577" data-z="2876.26"><img src="screens/screen_site06.jpg" alt="Terminal screen for crash Site06: 0.3 0.73" loading="lazy" width="256" height="512"><figcaption>Site06: <b>0.30 0.73</b></figcaption></figure><figure data-x="1302.189" data-z="3341.501"><img src="screens/screen_site07.jpg" alt="Terminal screen for crash Site07: 0.13 0.68" loading="lazy" width="256" height="512"><figcaption>Site07: <b>0.13 0.68</b></figcaption></figure><figure data-x="883.855" data-z="3235.265"><img src="screens/screen_site08.jpg" alt="Terminal screen for crash Site08: 0.08 0.7" loading="lazy" width="256" height="512"><figcaption>Site08: <b>0.08 0.70</b></figcaption></figure><figure data-x="2477.775" data-z="5226.255"><img src="screens/screen_site09.jpg" alt="Terminal screen for crash Site09: 0.24 0.5" loading="lazy" width="256" height="512"><figcaption>Site09: <b>0.24 0.50</b></figcaption></figure></div><h3>Terminals</h3><table class="k"><tr data-x="972" data-z="3579"><td>T1 · GPS 009 066</td><td>Site03, Site04, Site07, Site08</td></tr><tr data-x="2309" data-z="4033"><td>T2 · GPS 023 062</td><td>Site01, Site02, Site06, Site07, Site09</td></tr><tr data-x="1114" data-z="5313"><td>T3 · GPS 011 049</td><td>Site04, Site09</td></tr><tr data-x="2565" data-z="6439"><td>T4 · GPS 025 038</td><td>Site09</td></tr><tr data-x="4429" data-z="7323"><td>T5 · GPS 044 029</td><td><span class="note">no listed site in range</span></td></tr><tr data-x="1917" data-z="7867"><td>T6 · GPS 019 023</td><td>Site05</td></tr><tr data-x="1200" data-z="8383"><td>T7 · GPS 012 018</td><td>Site05</td></tr></table><p class="note">The terminal refreshes every 2 s while you are within 300 m. The screen numbers are roughly x/10240 and (10240 − z)/10240, but the second reads up to 0.02 high.</p></article>
+    <form id="decode" class="row"><input id="fa" class="talos-input talos-input--sm" inputmode="decimal" placeholder="0.27" aria-label="First number"><input id="fb" class="talos-input talos-input--sm" inputmode="decimal" placeholder="0.66" aria-label="Second number"><button class="talos-button talos-button--sm">Find</button></form><div id="decr" class="note"></div>
+    <h3>Site screens</h3><div class="thumbs"><figure data-x="2775.405" data-z="3549.406"><img src="screens/screen_site01.jpg" alt="Terminal screen for crash Site01: 0.27 0.66" loading="lazy" width="256" height="512"><figcaption>Site01: <b>0.27 0.66</b></figcaption></figure><figure data-x="3772.436" data-z="3783.298"><img src="screens/screen_site02.jpg" alt="Terminal screen for crash Site02: 0.37 0.64" loading="lazy" width="256" height="512"><figcaption>Site02: <b>0.37 0.64</b></figcaption></figure><figure data-x="742.864" data-z="3335.278"><img src="screens/screen_site03.jpg" alt="Terminal screen for crash Site03: 0.07 0.69" loading="lazy" width="256" height="512"><figcaption>Site03: <b>0.07 0.69</b></figcaption></figure><figure data-x="691.984" data-z="4173.294"><img src="screens/screen_site04.jpg" alt="Terminal screen for crash Site04: 0.06 0.6" loading="lazy" width="256" height="512"><figcaption>Site04: <b>0.06 0.60</b></figcaption></figure><figure data-x="2407.108" data-z="8138.367"><img src="screens/screen_site05.jpg" alt="Terminal screen for crash Site05: 0.24 0.21" loading="lazy" width="256" height="512"><figcaption>Site05: <b>0.24 0.21</b></figcaption></figure><figure data-x="3072.577" data-z="2876.26"><img src="screens/screen_site06.jpg" alt="Terminal screen for crash Site06: 0.3 0.73" loading="lazy" width="256" height="512"><figcaption>Site06: <b>0.30 0.73</b></figcaption></figure><figure data-x="1302.189" data-z="3341.501"><img src="screens/screen_site07.jpg" alt="Terminal screen for crash Site07: 0.13 0.68" loading="lazy" width="256" height="512"><figcaption>Site07: <b>0.13 0.68</b></figcaption></figure><figure data-x="883.855" data-z="3235.265"><img src="screens/screen_site08.jpg" alt="Terminal screen for crash Site08: 0.08 0.7" loading="lazy" width="256" height="512"><figcaption>Site08: <b>0.08 0.70</b></figcaption></figure><figure data-x="2477.775" data-z="5226.255"><img src="screens/screen_site09.jpg" alt="Terminal screen for crash Site09: 0.24 0.5" loading="lazy" width="256" height="512"><figcaption>Site09: <b>0.24 0.50</b></figcaption></figure></div><h3>Terminals</h3><table class="k talos-table talos-table--dense"><tr data-x="972" data-z="3579"><td>T1 · GPS 009 066</td><td>Site03, Site04, Site07, Site08</td></tr><tr data-x="2309" data-z="4033"><td>T2 · GPS 023 062</td><td>Site01, Site02, Site06, Site07, Site09</td></tr><tr data-x="1114" data-z="5313"><td>T3 · GPS 011 049</td><td>Site04, Site09</td></tr><tr data-x="2565" data-z="6439"><td>T4 · GPS 025 038</td><td>Site09</td></tr><tr data-x="4429" data-z="7323"><td>T5 · GPS 044 029</td><td><span class="note">no listed site in range</span></td></tr><tr data-x="1917" data-z="7867"><td>T6 · GPS 019 023</td><td>Site05</td></tr><tr data-x="1200" data-z="8383"><td>T7 · GPS 012 018</td><td>Site05</td></tr></table><p class="note">The terminal refreshes every 2 s while you are within 300 m. The screen numbers are roughly x/10240 and (10240 − z)/10240, but the second reads up to 0.02 high.</p></article>
   <article id="about" class="pane"><h2>About this map</h2><h3>What this is</h3><p>An interactive map and progression guide for <b>The Moon</b>, a DayZ terrain mod by BATTLESQUATCH (Steam Workshop 3853328683). Everything is read from the mod's client files, build of 2026-12-09: moon.wrp (objects, elevation), the world config, the moonrooms segment models (floor plan), CfgMoonCrashSites, CfgMoonDarkZones and the scripts MoonPortalSpawner, MoonPlumeExits, MoonDustStorm, MoonKeycardDoor, MoonRoomsReset, LTV1Spawner, MoonfallTrigger and the cradle, electrolyzer and hab scripts.</p>
     <h3>Not in the client</h3><p>Loot tables (what spawners drop), player spawn points, vehicle spawns and live wreck positions. Those live in the server mission, and a server can change the event timings quoted here.</p>
     <h3>Coordinates</h3><p>Positions read like the in-game GPS: <b>XXX ZZZ</b> in 100 m cells, first number from the west, second from the north. Type a reading in the search box to jump to its cell. Click the map for the reading (copied to the clipboard), altitude and what is nearby.</p>
-    <h3>Keys</h3><p><kbd>G</kbd> guide · <kbd>L</kbd> layers · <kbd>U</kbd> underground · <kbd>/</kbd> search · <kbd>Esc</kbd> close</p></article>
-</aside>
-<aside id="layers" class="pop" hidden aria-label="Layers and legend">
-  <div class="pop-head"><h2 id="layers-title">Layers</h2><button class="x" data-close="layers" aria-label="Close layers">×</button></div>
+    <h3>Keys</h3><p><kbd class="talos-kbd">G</kbd> guide · <kbd class="talos-kbd">L</kbd> layers · <kbd class="talos-kbd">U</kbd> underground · <kbd class="talos-kbd">/</kbd> search · <kbd class="talos-kbd">Esc</kbd> close</p></article>
+</div></aside>
+<aside id="layers" class="pop glass-panel" hidden aria-label="Layers and legend"><div class="glass-panel-content">
+  <div class="pop-head"><h2 id="layers-title" class="talos-eyebrow">Layers</h2><button class="x talos-button talos-button--xs talos-button--ghost" data-close="layers" aria-label="Close layers">×</button></div>
   <div id="layer-list"></div>
-</aside>
-<div id="xy" aria-live="off"></div>
+</div></aside>
+<div id="xy" class="talos-chamfer talos-chamfer--sm" aria-live="off"></div>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="contours.js" onerror="window.CONTOURS=null"></script>
@@ -210,6 +224,14 @@ const nearestGate = (x, z) => D.gates.map((g, i) => [i, Math.hypot(g.x - x, g.z 
 const zoneAt = (x, z) => D.dark.find(d => Math.hypot(x - d.x, z - d.z) <= d.r);
 const cardOfZone = d => D.cards.find(c => c.zone && c.zone.n === d.n);
 const label = (x, z, cls, html, anchor) => L.marker(P(x, z), { icon: L.divIcon({ className: cls, html, iconAnchor: anchor }), interactive: false });
+/**
+ * The map is monochrome except for the keycard levels, whose colours are the game's own (cards, doors, dark-zone rings,
+ * room tints). Every other category gets a grey tone here, so its glyph or shape tells it apart and the cards stand out.
+ */
+const TONE = { hi: '#ffffff', mid: '#c8c8c8', low: '#8f8f8f', dim: '#5f5f5f' };
+const CAT_TONE = { oxygen: TONE.hi, water: TONE.hi, terminal: TONE.hi, sealed: TONE.hi, hab: TONE.mid, firepoint: TONE.mid, medhab: TONE.mid, greenhouse: TONE.mid,
+  loot_weapons: TONE.hi, loot_clothes: TONE.mid, loot_tools: TONE.low, crate: TONE.dim, garage: TONE.hi, rooms: TONE.mid, lifepod: TONE.low, fuel: TONE.dim, vehicle: '#3a3a3a' };
+for (const [k, c] of Object.entries(D.cats)) if (CAT_TONE[k]) c.color = CAT_TONE[k];
 const dot = (x, z, col, r = 4.5) => L.circleMarker(P(x, z), { radius: r, color: '#000', weight: 1, fillColor: col, fillOpacity: 0.95 });
 
 // ---------- layer registry: mode, group, key, label, swatch colour, count, default, builder ----------
@@ -219,25 +241,25 @@ const def = (group, key, name, col, count, on, build, sub) => LAYERS.push({ mode
 const defU = (group, key, name, col, count, on, build) => LAYERS.push({ mode: 'under', group, key, name, col, count, on, build });
 
 def('Map', 'hill', 'Hillshade', '#bdbdbd', null, false, () => L.imageOverlay('hillshade.png', B, { opacity: 0.55 }));
-if (window.CONTOURS) def('Map', 'contours', 'Contours (elevation)', '#ffcc80', null, false, () => {
+if (window.CONTOURS) def('Map', 'contours', 'Contours (elevation)', TONE.mid, null, false, () => {
   const g = L.layerGroup();
-  for (const [, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { color: major ? '#ffcc80' : '#ffe0b2', weight: major ? 1.1 : 0.5, opacity: major ? 0.8 : 0.45, interactive: false }).addTo(g);
+  for (const [, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { color: '#fff', weight: major ? 1 : 0.5, opacity: major ? 0.55 : 0.3, interactive: false }).addTo(g);
   return g;
 });
-def('Map', 'grid', 'GPS grid', '#ffffff', null, true, () => {
+def('Map', 'grid', 'GPS grid', TONE.low, null, true, () => {
   const grid = L.layerGroup();
   for (let i = 0; i <= S; i += 1000) {
-    const o = { color: '#fff', weight: 0.7, opacity: 0.3, interactive: false };
+    const o = { color: '#fff', weight: 0.5, opacity: 0.28, interactive: false };
     L.polyline([P(i, 0), P(i, S)], o).addTo(grid); L.polyline([P(0, S - i), P(S, S - i)], o).addTo(grid);
     if (i < S) { const d = String(i / 100).padStart(3, '0'); for (const [x, z, a] of [[i + 500, S, [10, -4]], [i + 500, 0, [10, 16]], [0, S - i - 500, [34, 6]], [S, S - i - 500, [-6, 6]]]) label(x, z, 'glbl', d, a).addTo(grid); }
   }
   return grid;
 });
-def('Map', 'bound', 'Map boundary (300 to 9700 m)', '#ff5252', null, true, () => L.rectangle([[D.bounds.min, D.bounds.min], [D.bounds.max, D.bounds.max]], { color: '#ff5252', weight: 1, dashArray: '4 6', fill: false, interactive: false }));
+def('Map', 'bound', 'Map boundary (300 to 9700 m)', TONE.hi, null, true, () => L.rectangle([[D.bounds.min, D.bounds.min], [D.bounds.max, D.bounds.max]], { color: '#fff', weight: 1, opacity: 0.7, dashArray: '2 6', fill: false, interactive: false }));
 def('Map', 'towns', 'Settlements', '#ffffff', D.names.length, true, () => {
   const g = L.layerGroup();
   for (const n of D.names) {
-    L.circleMarker(P(n.x, n.z), { radius: 4, color: '#fff', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindPopup(() => nearbyHtml(n.n, n.x, n.z)).addTo(g);
+    L.circleMarker(P(n.x, n.z), { radius: 3.5, color: '#000', weight: 1.5, fillColor: '#fff', fillOpacity: 1 }).bindPopup(() => nearbyHtml(n.n, n.x, n.z)).addTo(g);
     label(n.x, n.z, 'lbl', n.n, [-6, 7]).addTo(g);
   }
   return g;
@@ -248,7 +270,7 @@ const footprints = (() => {
   if (!window.BUILDINGS) return null;
   const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup(), pipes = L.layerGroup(), n = [0, 0, 0];
   const PIPE = /^(pipeline_segment|pipeline_support|largepipe|pipe\d|mooncable)/;
-  const HEIGHTS = [[30, '#ff1744', 0.75], [15, '#ff9100', 0.6], [8, '#ffd740', 0.45], [0, '#cfd8dc', 0.3]];
+  const HEIGHTS = [[30, '#ffffff', 0.7], [15, '#d0d0d0', 0.5], [8, '#9a9a9a', 0.4], [0, '#6a6a6a', 0.3]];
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   for (let i = 0; i < f.length; i += 9) {
     const [id, kind, hs, name] = models[f[i]].split('|'), h = +hs, c = [];
@@ -259,21 +281,21 @@ const footprints = (() => {
     const pipe = !big && PIPE.test(id);
     n[pipe ? 2 : +big]++;
     const g = big ? enter : pipe ? pipes : props;
-    L.polygon(c.map(([x, z]) => P(x, z)), { color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: fill, fillOpacity: op })
+    L.polygon(c.map(([x, z]) => P(x, z)), { color: big ? '#fff' : '#bdbdbd', weight: big ? 1.4 : 0.6, opacity: big ? 1 : 0.7, fillColor: fill, fillOpacity: op })
       .bindTooltip(`<b>${name}</b>${big ? ' (enterable)' : ''}<br>${h} m tall, front faces ${facing}<br><span style="opacity:.6">${id}</span>`, { sticky: true }).addTo(g);
-    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { color: '#fff', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
+    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { color: '#000', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
   }
   return { enter, props, pipes, n };
 })();
 const box = (fill, stroke) => `<span class="lg" style="background:${fill};border-color:${stroke}"></span>`;
-const heightLegend = `<div>${box('#ff1744bf', '#fff')}30 m and taller</div><div>${box('#ff910099', '#fff')}15 to 30 m</div><div>${box('#ffd74073', '#fff')}8 to 15 m</div><div>${box('#cfd8dc4d', '#fff')}under 8 m</div><div>${box('transparent', '#ffe082')}yellow outline: enterable</div><div><span class="lg" style="border:0;height:2px;background:#fff"></span>white tick: the front</div>`;
+const heightLegend = `<div>${box('#ffffffb3', '#fff')}30 m and taller</div><div>${box('#d0d0d080', '#fff')}15 to 30 m</div><div>${box('#9a9a9a66', '#fff')}8 to 15 m</div><div>${box('#6a6a6a4d', '#fff')}under 8 m</div><div>${box('transparent', '#fff')}solid outline: enterable</div><div><span class="lg" style="border:0;height:2px;background:#000;box-shadow:0 0 0 1px #fff6"></span>dark tick: the front</div>`;
 if (footprints) {
-  def('Map', 'buildings', 'Buildings you can enter', '#ffca28', footprints.n[1], true, () => footprints.enter, heightLegend);
-  def('Map', 'pipes', 'Pipelines and cables', '#eceff1', footprints.n[2], true, () => footprints.pipes);
-  def('Map', 'props', 'Structures and props', '#90a4ae', footprints.n[0], false, () => footprints.props);
+  def('Map', 'buildings', 'Buildings you can enter', TONE.hi, footprints.n[1], true, () => footprints.enter, heightLegend);
+  def('Map', 'pipes', 'Pipelines and cables', TONE.mid, footprints.n[2], true, () => footprints.pipes);
+  def('Map', 'props', 'Structures and props', TONE.low, footprints.n[0], false, () => footprints.props);
 }
 
-/** Icons for the rarer categories, drawn as round badges in the category colour; common spawners stay dots. */
+/** Icons for the rarer categories, drawn as dark round badges with the glyph in the category tone; common spawners stay dots. */
 const svg = body => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const ICONS = {
   oxygen: svg('<rect x="8" y="7" width="8" height="14" rx="3" fill="currentColor" stroke="none"/><path d="M12 7V3M9 3h6"/>'),
@@ -286,13 +308,13 @@ const ICONS = {
   key1: 'L1', key2: 'L2', key3: 'L3', key4: 'L4',
   sealed: svg('<rect x="3" y="7" width="15" height="10" rx="1.5"/><path d="M21 10.5v3"/><path d="M11 9l-2 3h3l-2 3" />'),
 };
-/** Black or white icon, whichever reads better on the badge colour. */
+/** Black or white text, whichever reads better on a keycard colour. */
 const ink = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#000' : '#fff'; };
-/** Keycards are card-shaped badges with their level; the rest are round badges with a glyph. */
+/** Keycards are card-shaped badges in their level colour; the rest are round badges with a glyph. */
 const isCard = k => /^key\d$/.test(k);
 const badge = (k, col, size = 24) => isCard(k)
   ? `<span class="badge card" style="width:${Math.round(size * 1.25)}px;height:${Math.round(size * 0.85)}px;font-size:${Math.round(size * 0.45)}px;background:${col};color:${ink(col)}">${ICONS[k]}</span>`
-  : `<span class="badge" style="width:${size}px;height:${size}px;background:${col};color:${ink(col)}">${ICONS[k]}</span>`;
+  : `<span class="badge" style="width:${size}px;height:${size}px;background:#000000d9;border-color:${col};color:${col}">${ICONS[k]}</span>`;
 const iconMarker = (x, z, k, col) => {
   const [w, h] = isCard(k) ? [30, 20] : [24, 24];
   return L.marker(P(x, z), { icon: L.divIcon({ className: '', html: badge(k, col), iconSize: [w, h], iconAnchor: [w / 2, h / 2], popupAnchor: [0, -h / 2] }), zIndexOffset: isCard(k) ? 500 : 0 });
@@ -308,43 +330,43 @@ const catLayer = k => () => {
 };
 for (const [k, c] of Object.entries(D.cats)) def(c.group, k, c.label, c.color, c.pts.length, c.on, catLayer(k));
 
-def('Events and travel', 'sites', 'Lander crash sites', '#ffeb3b', D.sites.length, true, () => {
+def('Events and travel', 'sites', 'Lander crash sites', TONE.hi, D.sites.length, true, () => {
   const g = L.layerGroup();
   for (const s of D.sites) {
-    L.circle(P(s.x, s.z), { radius: 75, color: '#ffeb3b', weight: 2, fill: false }).addTo(g);
+    L.circle(P(s.x, s.z), { radius: 75, color: '#fff', weight: 1.5, dashArray: '3 4', fill: false }).addTo(g);
     L.marker(P(s.x, s.z), { icon: L.divIcon({ className: 'site', html: '✈ ' + s.n, iconAnchor: [-8, 6] }) })
-      .bindPopup(`<b>Crash site ${s.n}</b><br>${pos(s.x, s.z)}<br>Terminal screen reads <b>${s.screen.map(v => v.toFixed(2)).join(' ')}</b><br><img src="${s.img}" alt="" style="width:160px;margin-top:4px">`).addTo(g);
+      .bindPopup(`<b>Crash site ${s.n}</b><br>${pos(s.x, s.z)}<br>Terminal screen reads <b>${s.screen.map(v => v.toFixed(2)).join(' ')}</b><br><img src="${s.img}" alt="" style="width:160px;margin-top:4px;display:block">`).addTo(g);
   }
   return g;
 });
-def('Events and travel', 'dark', 'Dark zones', '#7e57c2', D.dark.length, true, () => {
+def('Events and travel', 'dark', 'Dark zones', TONE.dim, D.dark.length, true, () => {
   const g = L.layerGroup();
   for (const d of D.dark) {
-    const c = cardOfZone(d), col = c ? c.col : '#7e57c2';
+    const c = cardOfZone(d), col = c ? c.col : TONE.low;
     L.circle(P(d.x, d.z), { radius: d.r, color: col, weight: 2, fillColor: '#000', fillOpacity: 0.3 }).addTo(g);
     L.circle(P(d.x, d.z), { radius: d.inner, color: col, weight: 3, fillColor: '#000', fillOpacity: 0.35 })
       .bindPopup(`<b>Dark zone ${d.n.replace('zone_0', '')}${c ? `: <span style="color:${c.col}">${c.name} keycards (L${c.lvl}, ${c.colour})</span>` : ''}</b><br>${pos(d.x, d.z)}<br>Fully dark within ${d.inner} m, fading out to ${d.r} m.<br>${c ? `Holds all ${c.pts.length} ${c.name} keycard spawners.<br>Nearest gate: <b>${D.gateNames[c.gate]}</b>, ${Math.round(c.dist)} m.` : ''}`).addTo(g);
-    if (c) label(d.x, d.z, 'zlbl', `<span style="color:${c.col}">■</span> ${c.name} cards`, [40, 8]).addTo(g);
+    if (c) label(d.x, d.z - d.r, 'zlbl', `<span><i style="background:${c.col}"></i>${c.name} cards</span>`, [0, -6]).addTo(g);
   }
   return g;
 });
-def('Events and travel', 'gates', 'Portal gates', '#e040fb', D.gates.length, true, () => {
+def('Events and travel', 'gates', 'Portal gates', TONE.hi, D.gates.length, true, () => {
   const g = L.layerGroup();
   for (const [i, gt] of D.gates.entries()) {
     const cards = D.cards.filter(c => c.gate === i).map(c => `Nearest gate to the <b style="color:${c.col}">${c.name}</b> dark zone (${Math.round(c.dist)} m).<br>`).join('');
-    L.circleMarker(P(gt.x, gt.z), { radius: 9, color: '#e040fb', weight: 3, fillColor: '#4a148c', fillOpacity: 0.8 })
+    L.circleMarker(P(gt.x, gt.z), { radius: 9, color: '#fff', weight: 3, fillColor: '#000', fillOpacity: 0.85 })
       .bindPopup(`<b>${D.gateNames[i]}</b><br>${pos(gt.x, gt.z)}<br>${cards}Opens when the dust storm front passes over it: 1 min spin-up, then 2 min teleporting. Walk into the beam from the front of the ring.<br>Lands you in arrival room ${i + 1} of the moonrooms.`).addTo(g);
     label(gt.x, gt.z, 'gate', '◎ ' + D.gateNames[i], [20, -12]).addTo(g);
   }
   return g;
 });
-def('Events and travel', 'plumes', 'Plume exits (complex to surface)', '#80deea', D.plumes.length, false, () => {
+def('Events and travel', 'plumes', 'Plume exits (complex to surface)', TONE.mid, D.plumes.length, false, () => {
   const g = L.layerGroup();
   for (const p of D.plumes) {
-    L.circleMarker(P(p.x, p.z), { radius: 7, color: '#80deea', weight: 2, fillColor: '#006064', fillOpacity: 0.9 }).bindPopup(`<b>Plume ${p.n} exit beam</b><br>${pos(p.x, p.z)}, east end of arrival room ${p.n} (underground)<br>Always on. Walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
+    L.circleMarker(P(p.x, p.z), { radius: 7, color: TONE.mid, weight: 2, fillColor: '#000', fillOpacity: 0.9 }).bindPopup(`<b>Plume ${p.n} exit beam</b><br>${pos(p.x, p.z)}, east end of arrival room ${p.n} (underground)<br>Always on. Walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
     for (const [x, z] of p.targets) {
-      L.circleMarker(P(x, z), { radius: 4, color: '#80deea', weight: 1, fillColor: '#80deea', fillOpacity: 0.8 }).bindTooltip(`Plume ${p.n} surface exit<br>${gps(x, z)}`).addTo(g);
-      L.polyline([P(p.x, p.z), P(x, z)], { color: '#80deea', weight: 1, dashArray: '2 8', opacity: 0.35, interactive: false }).addTo(g);
+      L.circleMarker(P(x, z), { radius: 4, color: '#000', weight: 1, fillColor: TONE.mid, fillOpacity: 0.9 }).bindTooltip(`Plume ${p.n} surface exit<br>${gps(x, z)}`).addTo(g);
+      L.polyline([P(p.x, p.z), P(x, z)], { color: '#fff', weight: 1, dashArray: '2 8', opacity: 0.3, interactive: false }).addTo(g);
     }
   }
   return g;
@@ -370,16 +392,16 @@ for (const c of D.cards) {
 }
 defU('Getting around', 'u_button', 'Arrival-room button doors', '#ffffff', D.plan.doors.filter(o => o.lvl === 0).length, true, () =>
   L.layerGroup(D.plan.doors.filter(o => o.lvl === 0).map(o => doorShape(o, '#ffffff', '<b>Button door</b><br>Press the button from the arrival side; from outside it does not open.'))));
-defU('Getting around', 'u_arrival', 'Arrival points and plume exits', '#e040fb', null, true, () => {
+defU('Getting around', 'u_arrival', 'Arrival points and plume exits', TONE.hi, null, true, () => {
   const g = L.layerGroup();
-  for (const [i, gt] of D.gates.entries()) pin(gt.tx, gt.tz, 14, '#4a148c', '#e040fb').bindPopup(`<b>Arrival room ${i + 1}</b><br>${D.gateNames[i]} drops you here, at one of ${gt.n} points, in the dark.`).addTo(g);
-  for (const p of D.plumes) pin(p.x, p.z, 14, '#006064', '#80deea').bindPopup(`<b>Plume ${p.n} exit beam</b><br>East end of arrival room ${p.n}. Always on: walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
+  for (const [i, gt] of D.gates.entries()) pin(gt.tx, gt.tz, 14, '#000', '#fff').bindPopup(`<b>Arrival room ${i + 1}</b><br>${D.gateNames[i]} drops you here, at one of ${gt.n} points, in the dark.`).addTo(g);
+  for (const p of D.plumes) pin(p.x, p.z, 14, TONE.mid, '#000').bindPopup(`<b>Plume ${p.n} exit beam</b><br>East end of arrival room ${p.n}. Always on: walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
   return g;
 });
-defU('Getting around', 'u_ltv1', 'LTV1 "Selene" pad', '#ffab00', null, true, () => pin(D.ltv1.x, D.ltv1.z, 20, '#ffab00', '#2979ff')
+defU('Getting around', 'u_ltv1', 'LTV1 "Selene" pad', TONE.hi, null, true, () => pin(D.ltv1.x, D.ltv1.z, 20, '#fff', '#000')
   .bindPopup(`<b>LTV1 "Selene" pad</b> (alt ${Math.round(D.ltv1.y)} m)<br>Behind the two blue Vaporum doors, under the vertical tunnel. A new LTV1 spawns when the pad is clear, nobody is within 38 m and fewer than ${D.ltv1.max} exist.`));
-defU('Getting around', 'u_names', 'Room names', '#b0bec5', null, true, () => L.layerGroup(D.plan.rooms.map(r => label(r.x, r.z, 'room', r.t, [0, 0]))));
-const UNDER_LEGEND = `<div class="legend"><div><span class="lg" style="background:#d6dee2;border-color:#d6dee2"></span>wall</div><div><span class="lg" style="background:#78848c;border-color:#78848c"></span>ordinary door</div><div><span class="lg" style="background:#ffd600;border-color:#000"></span>keycard door, in its card colour</div><div><span class="lg" style="background:#ffd60070;border-color:#ffd600"></span>tinted room: opened by that card</div><div class="note">Cut 1.2 m above the floor. The corridors are open from every arrival room; each keycard door leads into one locked room.</div></div>`;
+defU('Getting around', 'u_names', 'Room names', TONE.low, null, true, () => L.layerGroup(D.plan.rooms.map(r => label(r.x, r.z, 'room', r.t, [0, 0]))));
+const UNDER_LEGEND = `<div class="legend"><div><span class="lg" style="background:#d6dee2;border-color:#d6dee2"></span>wall</div><div><span class="lg" style="background:#78848c;border-color:#78848c"></span>ordinary door</div><div><span class="lg" style="background:#fff;border-color:#000"></span>button door</div><div><span class="lg" style="background:#ffd600;border-color:#000"></span>keycard door, in its card colour</div><div><span class="lg" style="background:#ffd60070;border-color:#ffd600"></span>tinted room: opened by that card</div><div class="note">Cut 1.2 m above the floor. The corridors are open from every arrival room; each keycard door leads into one locked room.</div></div>`;
 
 // ---------- layer state, modes and the panel ----------
 /** Saved layer choices record which layers existed at the time, so a layer added later starts at its default. */
@@ -397,7 +419,7 @@ function setLayer(k, on) {
   if (l.mode !== MODE) return;
   if (on && !isOn(k)) layerOf(k).addTo(map);
   if (!on && isOn(k)) map.removeLayer(built[k]);
-  document.querySelectorAll(`.lay[data-k="${k}"]`).forEach(b => b.setAttribute('aria-pressed', on));
+  document.querySelectorAll(`.lay input[data-k="${k}"]`).forEach(b => { b.checked = on; });
   const sub = document.getElementById('sub-' + k); if (sub) sub.hidden = !on;
 }
 function renderLayerPanel() {
@@ -405,16 +427,16 @@ function renderLayerPanel() {
   let h = MODE === 'under' ? UNDER_LEGEND : '';
   for (const grp of groups) {
     const ls = LAYERS.filter(l => l.mode === MODE && l.group === grp), open = !closedGroups.has(grp);
-    h += `<section class="grp"><button class="grp-h" aria-expanded="${open}" data-g="${grp}"><span>${grp}</span><span class="ct">${ls.filter(l => wanted.has(l.key)).length}/${ls.length}</span></button><div class="grp-b"${open ? '' : ' hidden'}>`;
+    h += `<section class="grp"><button class="grp-h talos-eyebrow" aria-expanded="${open}" data-g="${grp}"><span>${grp}</span><span class="talos-flag talos-flag--sm" title="layers on">${ls.filter(l => wanted.has(l.key)).length} of ${ls.length} on</span></button><div class="grp-b"${open ? '' : ' hidden'}>`;
     for (const l of ls) {
-      h += `<button class="lay" data-k="${l.key}" aria-pressed="${wanted.has(l.key)}">${ICONS[l.key] ? badge(l.key, l.col, 18) : `<span class="sw" style="background:${l.col}"></span>`}<span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}</button>`;
+      h += `<label class="lay">${ICONS[l.key] ? badge(l.key, l.col, 18) : `<span class="sw" style="background:${l.col}"></span>`}<span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}<input type="checkbox" class="talos-switch" data-k="${l.key}"${wanted.has(l.key) ? ' checked' : ''}></label>`;
       if (l.sub) h += `<div class="sub" id="sub-${l.key}"${wanted.has(l.key) ? '' : ' hidden'}>${l.sub}</div>`;
     }
     h += '</div></section>';
   }
   const el = document.getElementById('layer-list'); el.innerHTML = h;
   document.getElementById('layers-title').textContent = MODE === 'under' ? 'Underground layers' : 'Surface layers';
-  el.querySelectorAll('.lay').forEach(b => b.onclick = () => { setLayer(b.dataset.k, !isOn(b.dataset.k)); renderLayerPanel(); });
+  el.querySelectorAll('.lay input').forEach(b => b.onchange = () => { setLayer(b.dataset.k, b.checked); renderLayerPanel(); });
   el.querySelectorAll('.grp-h').forEach(b => b.onclick = () => {
     closedGroups.has(b.dataset.g) ? closedGroups.delete(b.dataset.g) : closedGroups.add(b.dataset.g);
     localStorage.setItem(GROUPS_KEY, JSON.stringify([...closedGroups])); renderLayerPanel();
@@ -437,7 +459,7 @@ function setMode(mode, fit = true) {
   (under ? underBase : surfaceBase).addTo(map);
   for (const l of LAYERS) if (l.mode === mode && wanted.has(l.key)) layerOf(l.key).addTo(map);
   views[mode] = views[mode] || [map.getCenter(), map.getZoom()];
-  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-current', b.dataset.mode === mode));
   document.getElementById('xy').textContent = under ? 'Underground: the moonrooms, floor at alt 37 m' : '';
   history.replaceState(null, '', under ? '#underground' : location.pathname);
   renderLayerPanel();
@@ -513,7 +535,7 @@ function go(it) {
   if (!it) return;
   qr.classList.remove('on'); q.blur();
   if (gpsBox) map.removeLayer(gpsBox);
-  if (it.gps) gpsBox = L.rectangle([P(it.x - 50, it.z - 50), P(it.x + 50, it.z + 50)], { color: '#ffeb3b', weight: 2, fillOpacity: 0.2, interactive: false }).addTo(map);
+  if (it.gps) gpsBox = L.rectangle([P(it.x - 50, it.z - 50), P(it.x + 50, it.z + 50)], { color: '#fff', weight: 2, fillColor: '#fff', fillOpacity: 0.15, interactive: false }).addTo(map);
   if (it.layer === 'moonrooms') return setMode('under');
   setMode('surface', false);
   if (it.pts) return show([it.layer, 'dark'], it.pts);
@@ -533,7 +555,7 @@ q.onkeydown = e => {
 // ---------- what is near a point ----------
 function nearbyHtml(title, x, z, rad = 300) {
   const h0 = heightAt(x, z);
-  let h = `<b>${title}</b><br>${pos(x, z)}${h0 != null ? `, alt ${h0.toFixed(0)} m` : ''}<table class="k" style="margin-top:4px">`;
+  let h = `<b>${title}</b><br>${pos(x, z)}${h0 != null ? `, alt ${h0.toFixed(0)} m` : ''}<table class="k talos-table talos-table--dense">`;
   for (const c of Object.values(D.cats)) {
     const n = c.pts.filter(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 <= rad * rad).length;
     if (n) h += `<tr><td><span class="sw" style="background:${c.color}"></span> ${c.label}</td><td>${n}</td></tr>`;
@@ -551,7 +573,7 @@ function nearbyHtml(title, x, z, rad = 300) {
 // ---------- cursor readout, click, keys ----------
 const xy = document.getElementById('xy');
 map.on('mousemove', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat, h = heightAt(x, z); xy.textContent = `${gps(x, z)} · x ${x.toFixed(0)} z ${z.toFixed(0)}${h != null ? ` · alt ${h.toFixed(0)} m` : ''}`; });
-map.on('click', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(gps(x, z), x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
+map.on('click', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(navigator.clipboard ? 'Map point <span class="note">GPS copied</span>' : 'Map point', x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
 document.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();

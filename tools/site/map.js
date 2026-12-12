@@ -32,6 +32,14 @@ const nearestGate = (x, z) => D.gates.map((g, i) => [i, Math.hypot(g.x - x, g.z 
 const zoneAt = (x, z) => D.dark.find(d => Math.hypot(x - d.x, z - d.z) <= d.r);
 const cardOfZone = d => D.cards.find(c => c.zone && c.zone.n === d.n);
 const label = (x, z, cls, html, anchor) => L.marker(P(x, z), { icon: L.divIcon({ className: cls, html, iconAnchor: anchor }), interactive: false });
+/**
+ * The map is monochrome except for the keycard levels, whose colours are the game's own (cards, doors, dark-zone rings,
+ * room tints). Every other category gets a grey tone here, so its glyph or shape tells it apart and the cards stand out.
+ */
+const TONE = { hi: '#ffffff', mid: '#c8c8c8', low: '#8f8f8f', dim: '#5f5f5f' };
+const CAT_TONE = { oxygen: TONE.hi, water: TONE.hi, terminal: TONE.hi, sealed: TONE.hi, hab: TONE.mid, firepoint: TONE.mid, medhab: TONE.mid, greenhouse: TONE.mid,
+  loot_weapons: TONE.hi, loot_clothes: TONE.mid, loot_tools: TONE.low, crate: TONE.dim, garage: TONE.hi, rooms: TONE.mid, lifepod: TONE.low, fuel: TONE.dim, vehicle: '#3a3a3a' };
+for (const [k, c] of Object.entries(D.cats)) if (CAT_TONE[k]) c.color = CAT_TONE[k];
 const dot = (x, z, col, r = 4.5) => L.circleMarker(P(x, z), { radius: r, color: '#000', weight: 1, fillColor: col, fillOpacity: 0.95 });
 
 // ---------- layer registry: mode, group, key, label, swatch colour, count, default, builder ----------
@@ -41,25 +49,25 @@ const def = (group, key, name, col, count, on, build, sub) => LAYERS.push({ mode
 const defU = (group, key, name, col, count, on, build) => LAYERS.push({ mode: 'under', group, key, name, col, count, on, build });
 
 def('Map', 'hill', 'Hillshade', '#bdbdbd', null, false, () => L.imageOverlay('hillshade.png', B, { opacity: 0.55 }));
-if (window.CONTOURS) def('Map', 'contours', 'Contours (elevation)', '#ffcc80', null, false, () => {
+if (window.CONTOURS) def('Map', 'contours', 'Contours (elevation)', TONE.mid, null, false, () => {
   const g = L.layerGroup();
-  for (const [, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { color: major ? '#ffcc80' : '#ffe0b2', weight: major ? 1.1 : 0.5, opacity: major ? 0.8 : 0.45, interactive: false }).addTo(g);
+  for (const [, pts, major] of window.CONTOURS) L.polyline(pts.map(([x, z]) => P(x, z)), { color: '#fff', weight: major ? 1 : 0.5, opacity: major ? 0.55 : 0.3, interactive: false }).addTo(g);
   return g;
 });
-def('Map', 'grid', 'GPS grid', '#ffffff', null, true, () => {
+def('Map', 'grid', 'GPS grid', TONE.low, null, true, () => {
   const grid = L.layerGroup();
   for (let i = 0; i <= S; i += 1000) {
-    const o = { color: '#fff', weight: 0.7, opacity: 0.3, interactive: false };
+    const o = { color: '#fff', weight: 0.5, opacity: 0.28, interactive: false };
     L.polyline([P(i, 0), P(i, S)], o).addTo(grid); L.polyline([P(0, S - i), P(S, S - i)], o).addTo(grid);
     if (i < S) { const d = String(i / 100).padStart(3, '0'); for (const [x, z, a] of [[i + 500, S, [10, -4]], [i + 500, 0, [10, 16]], [0, S - i - 500, [34, 6]], [S, S - i - 500, [-6, 6]]]) label(x, z, 'glbl', d, a).addTo(grid); }
   }
   return grid;
 });
-def('Map', 'bound', 'Map boundary (300 to 9700 m)', '#ff5252', null, true, () => L.rectangle([[D.bounds.min, D.bounds.min], [D.bounds.max, D.bounds.max]], { color: '#ff5252', weight: 1, dashArray: '4 6', fill: false, interactive: false }));
+def('Map', 'bound', 'Map boundary (300 to 9700 m)', TONE.hi, null, true, () => L.rectangle([[D.bounds.min, D.bounds.min], [D.bounds.max, D.bounds.max]], { color: '#fff', weight: 1, opacity: 0.7, dashArray: '2 6', fill: false, interactive: false }));
 def('Map', 'towns', 'Settlements', '#ffffff', D.names.length, true, () => {
   const g = L.layerGroup();
   for (const n of D.names) {
-    L.circleMarker(P(n.x, n.z), { radius: 4, color: '#fff', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindPopup(() => nearbyHtml(n.n, n.x, n.z)).addTo(g);
+    L.circleMarker(P(n.x, n.z), { radius: 3.5, color: '#000', weight: 1.5, fillColor: '#fff', fillOpacity: 1 }).bindPopup(() => nearbyHtml(n.n, n.x, n.z)).addTo(g);
     label(n.x, n.z, 'lbl', n.n, [-6, 7]).addTo(g);
   }
   return g;
@@ -70,7 +78,7 @@ const footprints = (() => {
   if (!window.BUILDINGS) return null;
   const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup(), pipes = L.layerGroup(), n = [0, 0, 0];
   const PIPE = /^(pipeline_segment|pipeline_support|largepipe|pipe\d|mooncable)/;
-  const HEIGHTS = [[30, '#ff1744', 0.75], [15, '#ff9100', 0.6], [8, '#ffd740', 0.45], [0, '#cfd8dc', 0.3]];
+  const HEIGHTS = [[30, '#ffffff', 0.7], [15, '#d0d0d0', 0.5], [8, '#9a9a9a', 0.4], [0, '#6a6a6a', 0.3]];
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   for (let i = 0; i < f.length; i += 9) {
     const [id, kind, hs, name] = models[f[i]].split('|'), h = +hs, c = [];
@@ -81,21 +89,21 @@ const footprints = (() => {
     const pipe = !big && PIPE.test(id);
     n[pipe ? 2 : +big]++;
     const g = big ? enter : pipe ? pipes : props;
-    L.polygon(c.map(([x, z]) => P(x, z)), { color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: fill, fillOpacity: op })
+    L.polygon(c.map(([x, z]) => P(x, z)), { color: big ? '#fff' : '#bdbdbd', weight: big ? 1.4 : 0.6, opacity: big ? 1 : 0.7, fillColor: fill, fillOpacity: op })
       .bindTooltip(`<b>${name}</b>${big ? ' (enterable)' : ''}<br>${h} m tall, front faces ${facing}<br><span style="opacity:.6">${id}</span>`, { sticky: true }).addTo(g);
-    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { color: '#fff', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
+    if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { color: '#000', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
   }
   return { enter, props, pipes, n };
 })();
 const box = (fill, stroke) => `<span class="lg" style="background:${fill};border-color:${stroke}"></span>`;
-const heightLegend = `<div>${box('#ff1744bf', '#fff')}30 m and taller</div><div>${box('#ff910099', '#fff')}15 to 30 m</div><div>${box('#ffd74073', '#fff')}8 to 15 m</div><div>${box('#cfd8dc4d', '#fff')}under 8 m</div><div>${box('transparent', '#ffe082')}yellow outline: enterable</div><div><span class="lg" style="border:0;height:2px;background:#fff"></span>white tick: the front</div>`;
+const heightLegend = `<div>${box('#ffffffb3', '#fff')}30 m and taller</div><div>${box('#d0d0d080', '#fff')}15 to 30 m</div><div>${box('#9a9a9a66', '#fff')}8 to 15 m</div><div>${box('#6a6a6a4d', '#fff')}under 8 m</div><div>${box('transparent', '#fff')}solid outline: enterable</div><div><span class="lg" style="border:0;height:2px;background:#000;box-shadow:0 0 0 1px #fff6"></span>dark tick: the front</div>`;
 if (footprints) {
-  def('Map', 'buildings', 'Buildings you can enter', '#ffca28', footprints.n[1], true, () => footprints.enter, heightLegend);
-  def('Map', 'pipes', 'Pipelines and cables', '#eceff1', footprints.n[2], true, () => footprints.pipes);
-  def('Map', 'props', 'Structures and props', '#90a4ae', footprints.n[0], false, () => footprints.props);
+  def('Map', 'buildings', 'Buildings you can enter', TONE.hi, footprints.n[1], true, () => footprints.enter, heightLegend);
+  def('Map', 'pipes', 'Pipelines and cables', TONE.mid, footprints.n[2], true, () => footprints.pipes);
+  def('Map', 'props', 'Structures and props', TONE.low, footprints.n[0], false, () => footprints.props);
 }
 
-/** Icons for the rarer categories, drawn as round badges in the category colour; common spawners stay dots. */
+/** Icons for the rarer categories, drawn as dark round badges with the glyph in the category tone; common spawners stay dots. */
 const svg = body => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 const ICONS = {
   oxygen: svg('<rect x="8" y="7" width="8" height="14" rx="3" fill="currentColor" stroke="none"/><path d="M12 7V3M9 3h6"/>'),
@@ -108,13 +116,13 @@ const ICONS = {
   key1: 'L1', key2: 'L2', key3: 'L3', key4: 'L4',
   sealed: svg('<rect x="3" y="7" width="15" height="10" rx="1.5"/><path d="M21 10.5v3"/><path d="M11 9l-2 3h3l-2 3" />'),
 };
-/** Black or white icon, whichever reads better on the badge colour. */
+/** Black or white text, whichever reads better on a keycard colour. */
 const ink = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#000' : '#fff'; };
-/** Keycards are card-shaped badges with their level; the rest are round badges with a glyph. */
+/** Keycards are card-shaped badges in their level colour; the rest are round badges with a glyph. */
 const isCard = k => /^key\d$/.test(k);
 const badge = (k, col, size = 24) => isCard(k)
   ? `<span class="badge card" style="width:${Math.round(size * 1.25)}px;height:${Math.round(size * 0.85)}px;font-size:${Math.round(size * 0.45)}px;background:${col};color:${ink(col)}">${ICONS[k]}</span>`
-  : `<span class="badge" style="width:${size}px;height:${size}px;background:${col};color:${ink(col)}">${ICONS[k]}</span>`;
+  : `<span class="badge" style="width:${size}px;height:${size}px;background:#000000d9;border-color:${col};color:${col}">${ICONS[k]}</span>`;
 const iconMarker = (x, z, k, col) => {
   const [w, h] = isCard(k) ? [30, 20] : [24, 24];
   return L.marker(P(x, z), { icon: L.divIcon({ className: '', html: badge(k, col), iconSize: [w, h], iconAnchor: [w / 2, h / 2], popupAnchor: [0, -h / 2] }), zIndexOffset: isCard(k) ? 500 : 0 });
@@ -130,43 +138,43 @@ const catLayer = k => () => {
 };
 for (const [k, c] of Object.entries(D.cats)) def(c.group, k, c.label, c.color, c.pts.length, c.on, catLayer(k));
 
-def('Events and travel', 'sites', 'Lander crash sites', '#ffeb3b', D.sites.length, true, () => {
+def('Events and travel', 'sites', 'Lander crash sites', TONE.hi, D.sites.length, true, () => {
   const g = L.layerGroup();
   for (const s of D.sites) {
-    L.circle(P(s.x, s.z), { radius: 75, color: '#ffeb3b', weight: 2, fill: false }).addTo(g);
+    L.circle(P(s.x, s.z), { radius: 75, color: '#fff', weight: 1.5, dashArray: '3 4', fill: false }).addTo(g);
     L.marker(P(s.x, s.z), { icon: L.divIcon({ className: 'site', html: '✈ ' + s.n, iconAnchor: [-8, 6] }) })
-      .bindPopup(`<b>Crash site ${s.n}</b><br>${pos(s.x, s.z)}<br>Terminal screen reads <b>${s.screen.map(v => v.toFixed(2)).join(' ')}</b><br><img src="${s.img}" alt="" style="width:160px;margin-top:4px">`).addTo(g);
+      .bindPopup(`<b>Crash site ${s.n}</b><br>${pos(s.x, s.z)}<br>Terminal screen reads <b>${s.screen.map(v => v.toFixed(2)).join(' ')}</b><br><img src="${s.img}" alt="" style="width:160px;margin-top:4px;display:block">`).addTo(g);
   }
   return g;
 });
-def('Events and travel', 'dark', 'Dark zones', '#7e57c2', D.dark.length, true, () => {
+def('Events and travel', 'dark', 'Dark zones', TONE.dim, D.dark.length, true, () => {
   const g = L.layerGroup();
   for (const d of D.dark) {
-    const c = cardOfZone(d), col = c ? c.col : '#7e57c2';
+    const c = cardOfZone(d), col = c ? c.col : TONE.low;
     L.circle(P(d.x, d.z), { radius: d.r, color: col, weight: 2, fillColor: '#000', fillOpacity: 0.3 }).addTo(g);
     L.circle(P(d.x, d.z), { radius: d.inner, color: col, weight: 3, fillColor: '#000', fillOpacity: 0.35 })
       .bindPopup(`<b>Dark zone ${d.n.replace('zone_0', '')}${c ? `: <span style="color:${c.col}">${c.name} keycards (L${c.lvl}, ${c.colour})</span>` : ''}</b><br>${pos(d.x, d.z)}<br>Fully dark within ${d.inner} m, fading out to ${d.r} m.<br>${c ? `Holds all ${c.pts.length} ${c.name} keycard spawners.<br>Nearest gate: <b>${D.gateNames[c.gate]}</b>, ${Math.round(c.dist)} m.` : ''}`).addTo(g);
-    if (c) label(d.x, d.z, 'zlbl', `<span style="color:${c.col}">■</span> ${c.name} cards`, [40, 8]).addTo(g);
+    if (c) label(d.x, d.z - d.r, 'zlbl', `<span><i style="background:${c.col}"></i>${c.name} cards</span>`, [0, -6]).addTo(g);
   }
   return g;
 });
-def('Events and travel', 'gates', 'Portal gates', '#e040fb', D.gates.length, true, () => {
+def('Events and travel', 'gates', 'Portal gates', TONE.hi, D.gates.length, true, () => {
   const g = L.layerGroup();
   for (const [i, gt] of D.gates.entries()) {
     const cards = D.cards.filter(c => c.gate === i).map(c => `Nearest gate to the <b style="color:${c.col}">${c.name}</b> dark zone (${Math.round(c.dist)} m).<br>`).join('');
-    L.circleMarker(P(gt.x, gt.z), { radius: 9, color: '#e040fb', weight: 3, fillColor: '#4a148c', fillOpacity: 0.8 })
+    L.circleMarker(P(gt.x, gt.z), { radius: 9, color: '#fff', weight: 3, fillColor: '#000', fillOpacity: 0.85 })
       .bindPopup(`<b>${D.gateNames[i]}</b><br>${pos(gt.x, gt.z)}<br>${cards}Opens when the dust storm front passes over it: 1 min spin-up, then 2 min teleporting. Walk into the beam from the front of the ring.<br>Lands you in arrival room ${i + 1} of the moonrooms.`).addTo(g);
     label(gt.x, gt.z, 'gate', '◎ ' + D.gateNames[i], [20, -12]).addTo(g);
   }
   return g;
 });
-def('Events and travel', 'plumes', 'Plume exits (complex to surface)', '#80deea', D.plumes.length, false, () => {
+def('Events and travel', 'plumes', 'Plume exits (complex to surface)', TONE.mid, D.plumes.length, false, () => {
   const g = L.layerGroup();
   for (const p of D.plumes) {
-    L.circleMarker(P(p.x, p.z), { radius: 7, color: '#80deea', weight: 2, fillColor: '#006064', fillOpacity: 0.9 }).bindPopup(`<b>Plume ${p.n} exit beam</b><br>${pos(p.x, p.z)}, east end of arrival room ${p.n} (underground)<br>Always on. Walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
+    L.circleMarker(P(p.x, p.z), { radius: 7, color: TONE.mid, weight: 2, fillColor: '#000', fillOpacity: 0.9 }).bindPopup(`<b>Plume ${p.n} exit beam</b><br>${pos(p.x, p.z)}, east end of arrival room ${p.n} (underground)<br>Always on. Walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
     for (const [x, z] of p.targets) {
-      L.circleMarker(P(x, z), { radius: 4, color: '#80deea', weight: 1, fillColor: '#80deea', fillOpacity: 0.8 }).bindTooltip(`Plume ${p.n} surface exit<br>${gps(x, z)}`).addTo(g);
-      L.polyline([P(p.x, p.z), P(x, z)], { color: '#80deea', weight: 1, dashArray: '2 8', opacity: 0.35, interactive: false }).addTo(g);
+      L.circleMarker(P(x, z), { radius: 4, color: '#000', weight: 1, fillColor: TONE.mid, fillOpacity: 0.9 }).bindTooltip(`Plume ${p.n} surface exit<br>${gps(x, z)}`).addTo(g);
+      L.polyline([P(p.x, p.z), P(x, z)], { color: '#fff', weight: 1, dashArray: '2 8', opacity: 0.3, interactive: false }).addTo(g);
     }
   }
   return g;
@@ -192,16 +200,16 @@ for (const c of D.cards) {
 }
 defU('Getting around', 'u_button', 'Arrival-room button doors', '#ffffff', D.plan.doors.filter(o => o.lvl === 0).length, true, () =>
   L.layerGroup(D.plan.doors.filter(o => o.lvl === 0).map(o => doorShape(o, '#ffffff', '<b>Button door</b><br>Press the button from the arrival side; from outside it does not open.'))));
-defU('Getting around', 'u_arrival', 'Arrival points and plume exits', '#e040fb', null, true, () => {
+defU('Getting around', 'u_arrival', 'Arrival points and plume exits', TONE.hi, null, true, () => {
   const g = L.layerGroup();
-  for (const [i, gt] of D.gates.entries()) pin(gt.tx, gt.tz, 14, '#4a148c', '#e040fb').bindPopup(`<b>Arrival room ${i + 1}</b><br>${D.gateNames[i]} drops you here, at one of ${gt.n} points, in the dark.`).addTo(g);
-  for (const p of D.plumes) pin(p.x, p.z, 14, '#006064', '#80deea').bindPopup(`<b>Plume ${p.n} exit beam</b><br>East end of arrival room ${p.n}. Always on: walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
+  for (const [i, gt] of D.gates.entries()) pin(gt.tx, gt.tz, 14, '#000', '#fff').bindPopup(`<b>Arrival room ${i + 1}</b><br>${D.gateNames[i]} drops you here, at one of ${gt.n} points, in the dark.`).addTo(g);
+  for (const p of D.plumes) pin(p.x, p.z, 14, TONE.mid, '#000').bindPopup(`<b>Plume ${p.n} exit beam</b><br>East end of arrival room ${p.n}. Always on: walk into it to go up to one of ${p.targets.length} surface points.`).addTo(g);
   return g;
 });
-defU('Getting around', 'u_ltv1', 'LTV1 "Selene" pad', '#ffab00', null, true, () => pin(D.ltv1.x, D.ltv1.z, 20, '#ffab00', '#2979ff')
+defU('Getting around', 'u_ltv1', 'LTV1 "Selene" pad', TONE.hi, null, true, () => pin(D.ltv1.x, D.ltv1.z, 20, '#fff', '#000')
   .bindPopup(`<b>LTV1 "Selene" pad</b> (alt ${Math.round(D.ltv1.y)} m)<br>Behind the two blue Vaporum doors, under the vertical tunnel. A new LTV1 spawns when the pad is clear, nobody is within 38 m and fewer than ${D.ltv1.max} exist.`));
-defU('Getting around', 'u_names', 'Room names', '#b0bec5', null, true, () => L.layerGroup(D.plan.rooms.map(r => label(r.x, r.z, 'room', r.t, [0, 0]))));
-const UNDER_LEGEND = `<div class="legend"><div><span class="lg" style="background:#d6dee2;border-color:#d6dee2"></span>wall</div><div><span class="lg" style="background:#78848c;border-color:#78848c"></span>ordinary door</div><div><span class="lg" style="background:#ffd600;border-color:#000"></span>keycard door, in its card colour</div><div><span class="lg" style="background:#ffd60070;border-color:#ffd600"></span>tinted room: opened by that card</div><div class="note">Cut 1.2 m above the floor. The corridors are open from every arrival room; each keycard door leads into one locked room.</div></div>`;
+defU('Getting around', 'u_names', 'Room names', TONE.low, null, true, () => L.layerGroup(D.plan.rooms.map(r => label(r.x, r.z, 'room', r.t, [0, 0]))));
+const UNDER_LEGEND = `<div class="legend"><div><span class="lg" style="background:#d6dee2;border-color:#d6dee2"></span>wall</div><div><span class="lg" style="background:#78848c;border-color:#78848c"></span>ordinary door</div><div><span class="lg" style="background:#fff;border-color:#000"></span>button door</div><div><span class="lg" style="background:#ffd600;border-color:#000"></span>keycard door, in its card colour</div><div><span class="lg" style="background:#ffd60070;border-color:#ffd600"></span>tinted room: opened by that card</div><div class="note">Cut 1.2 m above the floor. The corridors are open from every arrival room; each keycard door leads into one locked room.</div></div>`;
 
 // ---------- layer state, modes and the panel ----------
 /** Saved layer choices record which layers existed at the time, so a layer added later starts at its default. */
@@ -219,7 +227,7 @@ function setLayer(k, on) {
   if (l.mode !== MODE) return;
   if (on && !isOn(k)) layerOf(k).addTo(map);
   if (!on && isOn(k)) map.removeLayer(built[k]);
-  document.querySelectorAll(`.lay[data-k="${k}"]`).forEach(b => b.setAttribute('aria-pressed', on));
+  document.querySelectorAll(`.lay input[data-k="${k}"]`).forEach(b => { b.checked = on; });
   const sub = document.getElementById('sub-' + k); if (sub) sub.hidden = !on;
 }
 function renderLayerPanel() {
@@ -227,16 +235,16 @@ function renderLayerPanel() {
   let h = MODE === 'under' ? UNDER_LEGEND : '';
   for (const grp of groups) {
     const ls = LAYERS.filter(l => l.mode === MODE && l.group === grp), open = !closedGroups.has(grp);
-    h += `<section class="grp"><button class="grp-h" aria-expanded="${open}" data-g="${grp}"><span>${grp}</span><span class="ct">${ls.filter(l => wanted.has(l.key)).length}/${ls.length}</span></button><div class="grp-b"${open ? '' : ' hidden'}>`;
+    h += `<section class="grp"><button class="grp-h talos-eyebrow" aria-expanded="${open}" data-g="${grp}"><span>${grp}</span><span class="talos-flag talos-flag--sm" title="layers on">${ls.filter(l => wanted.has(l.key)).length} of ${ls.length} on</span></button><div class="grp-b"${open ? '' : ' hidden'}>`;
     for (const l of ls) {
-      h += `<button class="lay" data-k="${l.key}" aria-pressed="${wanted.has(l.key)}">${ICONS[l.key] ? badge(l.key, l.col, 18) : `<span class="sw" style="background:${l.col}"></span>`}<span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}</button>`;
+      h += `<label class="lay">${ICONS[l.key] ? badge(l.key, l.col, 18) : `<span class="sw" style="background:${l.col}"></span>`}<span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}<input type="checkbox" class="talos-switch" data-k="${l.key}"${wanted.has(l.key) ? ' checked' : ''}></label>`;
       if (l.sub) h += `<div class="sub" id="sub-${l.key}"${wanted.has(l.key) ? '' : ' hidden'}>${l.sub}</div>`;
     }
     h += '</div></section>';
   }
   const el = document.getElementById('layer-list'); el.innerHTML = h;
   document.getElementById('layers-title').textContent = MODE === 'under' ? 'Underground layers' : 'Surface layers';
-  el.querySelectorAll('.lay').forEach(b => b.onclick = () => { setLayer(b.dataset.k, !isOn(b.dataset.k)); renderLayerPanel(); });
+  el.querySelectorAll('.lay input').forEach(b => b.onchange = () => { setLayer(b.dataset.k, b.checked); renderLayerPanel(); });
   el.querySelectorAll('.grp-h').forEach(b => b.onclick = () => {
     closedGroups.has(b.dataset.g) ? closedGroups.delete(b.dataset.g) : closedGroups.add(b.dataset.g);
     localStorage.setItem(GROUPS_KEY, JSON.stringify([...closedGroups])); renderLayerPanel();
@@ -259,7 +267,7 @@ function setMode(mode, fit = true) {
   (under ? underBase : surfaceBase).addTo(map);
   for (const l of LAYERS) if (l.mode === mode && wanted.has(l.key)) layerOf(l.key).addTo(map);
   views[mode] = views[mode] || [map.getCenter(), map.getZoom()];
-  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-current', b.dataset.mode === mode));
   document.getElementById('xy').textContent = under ? 'Underground: the moonrooms, floor at alt 37 m' : '';
   history.replaceState(null, '', under ? '#underground' : location.pathname);
   renderLayerPanel();
@@ -335,7 +343,7 @@ function go(it) {
   if (!it) return;
   qr.classList.remove('on'); q.blur();
   if (gpsBox) map.removeLayer(gpsBox);
-  if (it.gps) gpsBox = L.rectangle([P(it.x - 50, it.z - 50), P(it.x + 50, it.z + 50)], { color: '#ffeb3b', weight: 2, fillOpacity: 0.2, interactive: false }).addTo(map);
+  if (it.gps) gpsBox = L.rectangle([P(it.x - 50, it.z - 50), P(it.x + 50, it.z + 50)], { color: '#fff', weight: 2, fillColor: '#fff', fillOpacity: 0.15, interactive: false }).addTo(map);
   if (it.layer === 'moonrooms') return setMode('under');
   setMode('surface', false);
   if (it.pts) return show([it.layer, 'dark'], it.pts);
@@ -355,7 +363,7 @@ q.onkeydown = e => {
 // ---------- what is near a point ----------
 function nearbyHtml(title, x, z, rad = 300) {
   const h0 = heightAt(x, z);
-  let h = `<b>${title}</b><br>${pos(x, z)}${h0 != null ? `, alt ${h0.toFixed(0)} m` : ''}<table class="k" style="margin-top:4px">`;
+  let h = `<b>${title}</b><br>${pos(x, z)}${h0 != null ? `, alt ${h0.toFixed(0)} m` : ''}<table class="k talos-table talos-table--dense">`;
   for (const c of Object.values(D.cats)) {
     const n = c.pts.filter(([px, pz]) => (px - x) ** 2 + (pz - z) ** 2 <= rad * rad).length;
     if (n) h += `<tr><td><span class="sw" style="background:${c.color}"></span> ${c.label}</td><td>${n}</td></tr>`;
@@ -373,7 +381,7 @@ function nearbyHtml(title, x, z, rad = 300) {
 // ---------- cursor readout, click, keys ----------
 const xy = document.getElementById('xy');
 map.on('mousemove', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat, h = heightAt(x, z); xy.textContent = `${gps(x, z)} · x ${x.toFixed(0)} z ${z.toFixed(0)}${h != null ? ` · alt ${h.toFixed(0)} m` : ''}`; });
-map.on('click', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(gps(x, z), x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
+map.on('click', e => { if (MODE === 'under') return; const x = e.latlng.lng, z = e.latlng.lat; L.popup().setLatLng(e.latlng).setContent(nearbyHtml(navigator.clipboard ? 'Map point <span class="note">GPS copied</span>' : 'Map point', x, z)).openOn(map); navigator.clipboard?.writeText(gps(x, z).slice(4)).catch(() => {}); });
 document.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();

@@ -1,0 +1,757 @@
+/* ============================================================================
+   @j_shelfwood/talos-ui — TALOS.CSS
+   The zero-JS core stylesheet. Plain CSS, no Tailwind, no build step required.
+   Link it directly in any Astro page, Blade view, or plain HTML document.
+
+     <link rel="stylesheet" href=".../talos-ui/talos.css">
+
+   Provides: chamfered HUD panels (.glass-panel), single-corner chamfer
+   utilities, the ambient cursor-grid overlay, the bento cascade entrance,
+   HUD viewfinder brackets, and the chamfered button.
+   ========================================================================== */
+
+@import "./tokens.css";
+
+/* Layer contract: tokens < components < utilities (the focus-ring utility).
+   All lose to any unlayered consumer CSS; under Tailwind v4 each nests in
+   Tailwind's own layer of the same name. */
+@layer base.talos, components.talos, utilities.talos;
+
+/* ----------------------------------------------------------------------------
+   @property registrations — enable smooth transitions of the custom props
+   that drive the sheen + lift. Safe no-op in engines without @property.
+   The sheen props inherit: the host sets them and its ::after paints with
+   them; a pseudo-element only sees a registered prop when it inherits. Every
+   .glass-panel resets them, so a nested panel never picks up its parent's.
+   -------------------------------------------------------------------------- */
+@property --talos-mx {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --talos-my {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+@property --talos-sheen {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --talos-lift {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --talos-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+/* Edge-fade depths of .talos-scroll--fade, registered so the scroll-driven
+   animation interpolates them. */
+@property --_fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --_fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* ----------------------------------------------------------------------------
+   ROOT DEFAULTS — dark UA chrome + the scrollbar system. Base layer, zero
+   specificity: any consumer rule wins.
+
+   scrollbar-color inherits, so setting it on :root reaches every scroll
+   container. scrollbar-width does not inherit, so it is set on every element
+   (:where keeps that at specificity 0). Engines with the standard properties
+   (Firefox, Chromium 121+) ignore ::-webkit-scrollbar once they are set; the
+   pseudo-element rules are the Safari path. The thumb is square, matching the
+   chamfer/hairline language: no radius anywhere.
+
+   Box sizing is NOT reset globally: a universal border-box rule would change
+   geometry in consumer markup that never opted into talos. Every chamfer
+   engine host is border-box (see the engine below), and the few talos boxes
+   that size with width + padding set it themselves.
+   -------------------------------------------------------------------------- */
+@layer base.talos {
+  :root {
+    color-scheme: dark;
+    scrollbar-color: var(--talos-scrollbar-thumb) var(--talos-scrollbar-track);
+  }
+  :where(html, html *) {
+    scrollbar-width: thin;
+  }
+  ::-webkit-scrollbar {
+    width: var(--talos-scrollbar-size);
+    height: var(--talos-scrollbar-size);
+    background: var(--talos-scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--talos-scrollbar-thumb);
+    border-radius: 0;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--talos-scrollbar-thumb-hover);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  /* Components set their own display, which beats the UA's [hidden] rule.
+     !important in the lowest layer wins over every non-inline declaration. */
+  [hidden]:not([hidden="until-found"]) {
+    display: none !important;
+  }
+}
+
+@layer components.talos {
+
+/* ----------------------------------------------------------------------------
+   CHAMFER ENGINE — the one way talos draws a cut corner.
+
+   Every chamfered surface (panel, button, flag, input, select, alert, toast,
+   stat, readout, avatar, timeline lane, drawer, graph chrome) is a real `border` plus a `clip-path` that cuts the
+   corners, plus one 1px diagonal per cut drawn as a background gradient in the
+   corner's own box. clip-path alone slices the border off the cut and leaves a
+   bare "chopped corner"; the gradient draws the hairline the border cannot.
+
+   Why not an SVG path (the previous button/input technique): a fixed viewBox
+   stretched with preserveAspectRatio="none" scales the cut with the element,
+   so the angle drifts from 45° as the width changes. Here every cut is an
+   exact N px at any size, the fill may be translucent (no edge colour bleeds
+   through it), any element can carry it (an <input> cannot host a pseudo),
+   and no pseudo-element or extra z-index layer is spent on it.
+
+   Per element, set:
+     --_edge  hairline colour              --_fill  background colour
+     --_tl / --_tr / --_br / --_bl   cut size per corner (0px = square)
+   State changes rebind --_edge / --_fill; nothing else needs to move.
+   Specificity is 0 (:where), so any component rule or consumer class wins.
+   Elements that clip their own box can't show an outline: give them a
+   :focus-visible edge instead.
+   -------------------------------------------------------------------------- */
+:where(
+  .talos-chamfer, .glass-panel, .talos-button, .talos-flag, .talos-chip, .talos-alert, .talos-window,
+  .talos-toast, .talos-stat, .talos-readout, .talos-avatar,
+  .talos-input, .talos-textarea, .talos-select, .talos-input-group,
+  .talos-toc-content, .talos-tabs--segmented,
+  .talos-timeline__head, .talos-timeline__lane, .talos-drawer,
+  .talos-graph__minimap, .talos-graph__scrubber, .talos-graph__panel
+) {
+  --_edge: var(--talos-edge-default);
+  --_fill: transparent;
+  --_tl: 0px;
+  --_tr: var(--talos-chamfer);
+  --_br: 0px;
+  --_bl: var(--talos-chamfer);
+
+  /* Each gradient points at the corner it serves; its 1px band sits just
+     inside the clip edge so it reads as the border continuing round the cut. */
+  --_cut-lines:
+    linear-gradient(to top left, transparent calc(50% - 1px), var(--_edge) calc(50% - 1px), var(--_edge) 50%, transparent 50%),
+    linear-gradient(to top right, transparent calc(50% - 1px), var(--_edge) calc(50% - 1px), var(--_edge) 50%, transparent 50%),
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--_edge) calc(50% - 1px), var(--_edge) 50%, transparent 50%),
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--_edge) calc(50% - 1px), var(--_edge) 50%, transparent 50%);
+  --_cut-sizes: var(--_tl) var(--_tl), var(--_tr) var(--_tr), var(--_br) var(--_br), var(--_bl) var(--_bl);
+  --_cut-pos: 0 0, 100% 0, 100% 100%, 0 100%;
+  --_clip: polygon(
+    var(--_tl) 0,
+    calc(100% - var(--_tr)) 0,
+    100% var(--_tr),
+    100% calc(100% - var(--_br)),
+    calc(100% - var(--_br)) 100%,
+    var(--_bl) 100%,
+    0 calc(100% - var(--_bl)),
+    0 var(--_tl)
+  );
+
+  box-sizing: border-box;
+  border: 1px solid var(--_edge);
+  border-radius: 0;
+  background-color: var(--_fill);
+  background-image: var(--_cut-lines);
+  background-size: var(--_cut-sizes);
+  background-position: var(--_cut-pos);
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  clip-path: var(--_clip);
+}
+
+/* Forced colors (Windows High Contrast): the system repaints colours but the
+   clip still cuts the border off every corner, and the cut diagonals are
+   backgrounds the mode may drop. Square the box and draw a full system-colour
+   border instead; focus becomes a Highlight outline (the inset box-shadow
+   ring is removed by the mode). !important: a user-agent accessibility mode
+   must beat component rules of any specificity. */
+@media (forced-colors: active) {
+  :where(
+    .talos-chamfer, .glass-panel, .talos-button, .talos-flag, .talos-alert,
+    .talos-toast, .talos-stat, .talos-readout, .talos-avatar,
+    .talos-input, .talos-textarea, .talos-select, .talos-input-group,
+    .talos-toc-content, .talos-tabs--segmented,
+    .talos-timeline__head, .talos-timeline__lane, .talos-drawer,
+    .talos-graph__minimap, .talos-graph__scrubber, .talos-graph__panel
+  ) {
+    clip-path: none !important;
+    border: 1px solid CanvasText !important;
+  }
+  :where(.talos-button, button.talos-flag) { border-color: ButtonText !important; }
+  :where(.talos-chamfer, .glass-panel, .talos-button, .talos-flag, .talos-input, .talos-textarea, .talos-select, .talos-tabs--segmented):focus-visible,
+  :where(.talos-input-group):focus-within {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+  .activity-edge::before { display: none; }
+}
+
+/* Generic chamfered box. Default = panel geometry (top-right + bottom-left);
+   modifiers pick the other house shapes by role. */
+.talos-chamfer--md   { --_tr: var(--talos-chamfer-btn);  --_bl: var(--talos-chamfer-btn); }
+.talos-chamfer--sm   { --_tr: var(--talos-chamfer-flag); --_bl: var(--talos-chamfer-flag); }
+.talos-chamfer--btn  { --_tr: 0px; --_bl: 0px; --_br: var(--talos-chamfer-btn); }
+.talos-chamfer--flag { --_tr: var(--talos-chamfer-flag); --_bl: 0px; }
+
+/* ----------------------------------------------------------------------------
+   HUD PANEL — chamfered chrome on the engine above.
+     - Corner convention: top-right + bottom-left cut; top-left + bottom-right
+       square (brackets attach there on hover).
+     - ::after: cursor-tracked sheen (radial-gradient via --talos-mx/my).
+   -------------------------------------------------------------------------- */
+.glass-panel {
+  --_chamfer: var(--talos-chamfer);
+  --_fill: var(--talos-hud-fill);
+  --_edge: var(--talos-hud-edge);
+  --_edge-hot: var(--talos-hud-edge-hot);
+  --_tr: var(--_chamfer);
+  --_bl: var(--_chamfer);
+
+  position: relative;
+  isolation: isolate;
+  color: var(--talos-text-primary);
+
+  --talos-mx: 50%;
+  --talos-my: 0%;
+  --talos-sheen: 0;
+  --talos-lift: 0px;
+  transform: translateY(var(--talos-lift));
+  transition: --talos-sheen var(--talos-dur-fast) ease,
+    --talos-lift var(--talos-dur-mid) var(--talos-ease-glass),
+    filter var(--talos-dur-mid) var(--talos-ease-glass);
+}
+
+/* Cursor sheen — soft white spotlight following the pointer. The host's
+   clip-path trims it to the chamfered silhouette. */
+.glass-panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    240px circle at var(--talos-mx) var(--talos-my),
+    hsl(var(--talos-foreground-hsl) / calc(0.07 * var(--talos-sheen))),
+    transparent 60%
+  );
+  pointer-events: none;
+  z-index: 1;
+  transition: background calc(var(--talos-dur-fast) / 2) linear;
+}
+
+/* Content wrapper — sits above the sheen, fills the panel and stacks, so
+   padded cards lay out predictably. border-box: the wrapper is width:100% and
+   usually carries .talos-pad, which under content-box pushed it past the panel
+   (342px of content in a 280px panel). */
+.glass-panel > .glass-panel-content {
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Interactive variants — lift + edge brighten. */
+.interactive-panel {
+  cursor: pointer;
+}
+.interactive-panel:hover {
+  --talos-sheen: 1;
+  --talos-lift: -3px;
+  --_edge: var(--_edge-hot);
+  filter: drop-shadow(0 8px 18px hsl(var(--talos-background-hsl) / 0.6));
+}
+.interactive-panel:active {
+  --talos-lift: -1px;
+  transition-duration: var(--talos-dur-fast);
+}
+.interactive-panel:focus-visible,
+.glass-panel:focus-visible {
+  outline: none;
+  --_edge: var(--talos-focus-ring);
+  animation: talos-focus-pulse var(--talos-dur-slow) var(--talos-ease-out) 1;
+}
+@keyframes talos-focus-pulse {
+  0% { filter: brightness(1); }
+  40% { filter: brightness(1.35) drop-shadow(0 0 12px hsl(var(--talos-foreground-hsl) / 0.45)); }
+  100% { filter: brightness(1); }
+}
+
+/* Panel variants. */
+.glass-panel--navbar-dense {
+  --_fill: var(--talos-hud-fill);
+  --_edge: hsl(var(--talos-foreground-hsl) / 0.38);
+}
+.glass-panel--reading {
+  --_chamfer: 24px;
+  --_fill: var(--talos-surface-1);
+  --_edge: hsl(var(--talos-foreground-hsl) / 0.18);
+  padding: 2.5rem 2rem;
+}
+@media (min-width: 640px) {
+  .glass-panel--reading {
+    padding: 3.5rem 3rem;
+  }
+}
+
+/* HUD corner brackets are not in the core: they fade in on hover and encode
+   nothing the lift + sheen don't already signal (PHILOSOPHY.md — decoration
+   carrying no information). They live in the opt-in `talos-motion.css` layer
+   instead, surfaced via `<GlassPanel brackets>`. The activity edge below is the
+   kept core pattern — it travels at a rate bound to state. */
+
+/* ----------------------------------------------------------------------------
+   ACTIVITY EDGE — a conic ring that travels around a panel's border, whose
+   SPEED encodes a rate. This is the reference pen's animated-conic-border trick
+   rebound to the library's law: the spin is not decoration, it is throughput.
+     --talos-rate: 0   → ring parked (no activity, no motion).
+     --talos-rate: 1   → one revolution per --talos-rate-period (default 4s).
+   Bind --talos-rate to a real signal (requests/s, queue drain, build progress)
+   the same way <talos-flow> binds its dash travel. At rate 0 the panel is a
+   still frame that still reads correctly — the law holds.
+   Opt-in via .activity-edge; layers UNDER the fill (z-index -1 via ::before of
+   the host's stacking context), so it haloes the chamfered silhouette.
+   -------------------------------------------------------------------------- */
+
+.activity-edge {
+  --talos-rate: 0;
+  --talos-rate-period: 4s;
+  /* Width of the traveling edge band. */
+  --talos-edge-w: 1.5px;
+  position: relative;
+  isolation: isolate;
+}
+
+/* A bright segment that travels ALONG the panel's border line — speed = rate.
+   Earlier this was a wide conic gradient sitting BEHIND the panel, so only a
+   soft wedge leaked past one corner (read as a smudge, not a ring). Now the
+   conic gradient is MASKED to a thin perimeter band (border-box minus the inner
+   box, composited out), so a crisp lit segment rides the edge itself. */
+.activity-edge::before {
+  content: "";
+  position: absolute;
+  /* cover the border box (engine hosts carry a 1px border) */
+  inset: -1px;
+  z-index: -1;
+  padding: var(--talos-edge-w);
+  /* hug the chamfered silhouette: the engine's resolved clip when the host
+     carries one, panel geometry otherwise */
+  clip-path: var(--_clip, polygon(
+    0 0,
+    calc(100% - var(--talos-chamfer)) 0,
+    100% var(--talos-chamfer),
+    100% 100%,
+    var(--talos-chamfer) 100%,
+    0 calc(100% - var(--talos-chamfer))
+  ));
+  /* A narrow hot segment + short falloff = a moving stroke, not a wedge. A dim
+     baseline keeps the whole edge faintly lit so "there is a track" reads even
+     between sweeps. */
+  background:
+    conic-gradient(
+      from var(--talos-angle),
+      transparent 0deg,
+      var(--talos-accent, hsl(140 90% 60%)) 8deg,
+      transparent 34deg,
+      transparent 360deg
+    ),
+    linear-gradient(hsl(var(--talos-accent-hsl, 140 90% 60%) / 0.12) 0 0);
+  /* Keep only the perimeter band: paint the whole box, subtract the inner box. */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+          mask-composite: exclude;
+  /* Period scales INVERSELY with rate, but is FLOORED so it can never strobe:
+     a caller passing a large rate still can't drive it below ~1.2s/rev (well
+     under the 3Hz photosensitivity threshold). Strobe-safe by construction. */
+  animation: talos-activity-spin
+    max(1.2s, calc(var(--talos-rate-period) / max(var(--talos-rate), 0.0001)))
+    linear infinite;
+  opacity: calc(0.25 + min(var(--talos-rate), 1) * 0.75);
+  pointer-events: none;
+  transition: opacity var(--talos-dur-fast) ease;
+}
+
+@keyframes talos-activity-spin {
+  to {
+    --talos-angle: 360deg;
+  }
+}
+
+/* Honest motion: at rate 0 there is nothing to animate; under reduced-motion we
+   hold the segment static but KEEP the lit band, so "there is activity" still
+   reads as a lit edge even with the sweep suppressed. */
+@media (prefers-reduced-motion: reduce) {
+  .activity-edge::before {
+    animation: none;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   BUTTON — bottom-right cut on the chamfer engine. Works on bare markup
+   (<a class="talos-button">, <button class="talos-button">); no SVG child.
+   -------------------------------------------------------------------------- */
+.talos-button {
+  --_fill: var(--talos-surface-3);
+  --_edge: var(--talos-edge-strong);
+  --_ink: var(--talos-text-primary);
+  --_tr: 0px;
+  --_bl: 0px;
+  --_br: var(--talos-chamfer-btn);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+
+  font-family: var(--talos-font-display);
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--_ink);
+
+  /* default size = md; heights follow the control scale (and density) */
+  height: var(--talos-control-h-md);
+  padding-inline: 1.25rem;
+  font-size: 0.75rem;
+
+  cursor: pointer;
+  /* The engine paints --_fill as background-color and --_edge as border-color,
+     so both animate; the 1px diagonal (a gradient) follows without easing. */
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: var(--talos-dur-fast);
+  transition-timing-function: var(--talos-ease-out);
+}
+.talos-button__label {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+/* Interaction states apply only to an operable button. :where() keeps the
+   guard at zero specificity, so variant rules below still win by order. */
+.talos-button:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])):hover {
+  --_fill: var(--talos-surface-4); --_edge: var(--talos-hud-edge-hot); --_ink: var(--talos-foreground);
+}
+/* Pressed: fill drops below rest, edge goes full, the face sinks 1px. */
+.talos-button:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])):active {
+  --_fill: var(--talos-surface-2); --_edge: var(--talos-foreground); --_ink: var(--talos-foreground);
+  transform: translateY(1px);
+  transition-duration: 0ms;
+}
+/* Focus: clip-path cuts any outline, so the ring is drawn inside the box: the
+   edge takes the focus colour and an inset shadow doubles it to the ring width.
+   Rest edge 0.55 → ring 1.0 at 2px reads at a glance. */
+.talos-button:focus-visible {
+  outline: none;
+  --_edge: var(--talos-focus-ring);
+  box-shadow: inset 0 0 0 calc(var(--talos-focus-ring-width) - 1px) var(--talos-focus-ring);
+}
+/* Selected — toggles and current-location buttons (aria-pressed / aria-current). */
+.talos-button[aria-pressed="true"],
+.talos-button[aria-current]:not([aria-current="false"]) {
+  --_edge: var(--talos-accent);
+  --_ink: var(--talos-accent);
+}
+
+/* Sizes. */
+.talos-button--xs { height: 1.75rem; padding-inline: 0.7rem; font-size: var(--talos-text-2xs); gap: 0.3rem; }
+.talos-button--sm { height: var(--talos-control-h-sm); padding-inline: 1rem; font-size: 0.7rem; gap: 0.375rem; }
+.talos-button--lg { height: var(--talos-control-h-lg); padding-inline: 2rem; font-size: 0.875rem; }
+
+/* Variants — edge/fill set the emphasis (monochrome). */
+.talos-button--secondary { --_edge: var(--talos-edge-default); --_ink: hsl(var(--talos-foreground-hsl) / 0.8); }
+.talos-button--ghost { --_fill: transparent; --_edge: var(--talos-edge-default); --_ink: hsl(var(--talos-foreground-hsl) / 0.7); }
+.talos-button--ghost:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])):hover { --_fill: var(--talos-surface-3); }
+/* Solid — the loud call to action: light fill, dark label. */
+.talos-button--solid { --_fill: var(--talos-foreground); --_edge: var(--talos-foreground); --_ink: var(--talos-background); }
+.talos-button--solid:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])):hover {
+  --_fill: color-mix(in srgb, var(--talos-foreground) 85%, var(--talos-background));
+  --_edge: var(--_fill);
+  --_ink: var(--talos-background);
+}
+.talos-button--solid:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])):active {
+  --_fill: color-mix(in srgb, var(--talos-foreground) 70%, var(--talos-background));
+  --_edge: var(--_fill);
+  --_ink: var(--talos-background);
+}
+.talos-button--solid:focus-visible {
+  /* the ring must contrast the light fill: a dark inner line inside the edge */
+  box-shadow: inset 0 0 0 1px var(--talos-background);
+}
+
+/* Disabled — native [disabled] or aria-disabled (links, focusable-disabled).
+   Still hit-testable so the not-allowed cursor shows; the :where guard above
+   keeps hover/active from firing. A disabled <a> must drop its href (the Astro
+   Button does) or the click still navigates. */
+.talos-button:disabled,
+.talos-button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Loading — .talos-button--loading or [aria-busy="true"]. The label keeps its
+   box (visibility, not display), so the width does not change; a square
+   spinner in the label colour sits over it. */
+.talos-button--loading,
+.talos-button[aria-busy="true"] {
+  cursor: progress;
+  color: transparent;
+}
+.talos-button--loading > *,
+.talos-button[aria-busy="true"] > * {
+  visibility: hidden;
+}
+.talos-button--loading::after,
+.talos-button[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 0.9em;
+  height: 0.9em;
+  margin: auto;
+  box-sizing: border-box;
+  border: 1.5px solid var(--_ink);
+  border-top-color: transparent;
+  animation: talos-button-spin calc(var(--talos-dur-slow) * 1.5) linear infinite;
+}
+@keyframes talos-button-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Busy is state, so the spinner stays; it turns slowly instead of spinning. */
+  .talos-button--loading::after,
+  .talos-button[aria-busy="true"]::after {
+    animation-duration: calc(var(--talos-dur-slow) * 6);
+  }
+  .talos-button { transition-duration: 0ms; }
+  .talos-button:active { transform: none; }
+}
+
+/* ----------------------------------------------------------------------------
+   FLAG — HUD tag / status chip: top-right cut, display-face label. Non-
+   interactive by default; status modifiers rebind edge + fill + colour.
+   -------------------------------------------------------------------------- */
+.talos-flag {
+  --_edge: var(--talos-edge-subtle);
+  --_fill: hsl(var(--talos-foreground-hsl) / 0.04);
+  --_tr: var(--talos-chamfer-flag);
+  --_bl: 0px;
+  --_br: 0px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--talos-space-2);
+  padding: 0.35rem 0.65rem; /* lines up with .talos-button--xs (1.75rem) */
+  font-family: var(--talos-font-display);
+  font-size: var(--talos-text-2xs);
+  font-weight: 300;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: var(--talos-tracking-hud);
+  white-space: nowrap;
+  color: var(--talos-text-secondary);
+  transition: color var(--talos-dur-fast) var(--talos-ease-out);
+}
+/* Small — inline meta (a row's project, a count): hugs one text line. */
+.talos-flag--sm      { padding: 1px 0.5rem; font-size: var(--talos-text-2xs); }
+.talos-flag--active  { --_edge: var(--talos-edge-strong); --_fill: hsl(var(--talos-foreground-hsl) / 0.1); color: var(--talos-foreground); }
+.talos-flag--muted   { color: var(--talos-text-tertiary); }
+.talos-flag--warning { --_edge: hsl(var(--talos-warning-hsl) / 0.3); --_fill: hsl(var(--talos-warning-hsl) / 0.12); color: var(--talos-warning); }
+.talos-flag--danger  { --_edge: hsl(var(--talos-danger-hsl) / 0.3);  --_fill: hsl(var(--talos-danger-hsl) / 0.12);  color: var(--talos-danger); }
+/* A flag that toggles (a legend that filters): <button class="talos-flag" aria-pressed>. */
+button.talos-flag { cursor: pointer; }
+.talos-flag[aria-pressed="true"]  { --_edge: var(--talos-edge-strong); --_fill: hsl(var(--talos-foreground-hsl) / 0.08); color: var(--talos-foreground); }
+.talos-flag[aria-pressed="false"] { --_edge: var(--talos-edge-subtle); --_fill: transparent; color: var(--talos-text-disabled); text-decoration: line-through; }
+.talos-flag[aria-pressed]:hover   { --_edge: var(--talos-hud-edge-hot); }
+.talos-flag[aria-pressed]:focus-visible { outline: none; --_edge: var(--talos-focus-ring); }
+
+/* ----------------------------------------------------------------------------
+   AMBIENT GRID + CURSOR CROSSHAIR — fixed full-viewport overlay. JS writes
+   --talos-cursor-x / --talos-cursor-y on a root element (see README snippet).
+   -------------------------------------------------------------------------- */
+.ambient-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+
+  background-image:
+    linear-gradient(to right,
+      transparent calc(var(--talos-cursor-x, 50vw) - 0.5px),
+      var(--talos-crosshair) calc(var(--talos-cursor-x, 50vw) - 0.5px),
+      var(--talos-crosshair) calc(var(--talos-cursor-x, 50vw) + 0.5px),
+      transparent calc(var(--talos-cursor-x, 50vw) + 0.5px)
+    ),
+    linear-gradient(to bottom,
+      transparent calc(var(--talos-cursor-y, 50vh) - 0.5px),
+      var(--talos-crosshair) calc(var(--talos-cursor-y, 50vh) - 0.5px),
+      var(--talos-crosshair) calc(var(--talos-cursor-y, 50vh) + 0.5px),
+      transparent calc(var(--talos-cursor-y, 50vh) + 0.5px)
+    ),
+    radial-gradient(circle at 1px 1px, var(--talos-grid-dot) 1px, transparent 1.5px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    var(--talos-grid-cell) var(--talos-grid-cell);
+  background-repeat: no-repeat, no-repeat, repeat;
+
+  -webkit-mask: radial-gradient(
+    120vmax circle at 50% 50%,
+    black 0%, black 40%,
+    rgba(0, 0, 0, 0.55) 80%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+          mask: radial-gradient(
+    120vmax circle at 50% 50%,
+    black 0%, black 40%,
+    rgba(0, 0, 0, 0.55) 80%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+}
+@media (hover: none) {
+  .ambient-overlay {
+    --talos-crosshair: transparent;
+  }
+}
+
+/* BENTO CASCADE is not in the core: a staggered blur/brightness ENTRANCE is
+   "motion as transition," which PHILOSOPHY.md principle 3 rejects ("motion is
+   telemetry, not transition"). Grid layout (.bento-grid / .talos-grid) stays in
+   core and content is present in the first frame; the entrance lives in the
+   opt-in `talos-motion.css` layer instead, surfaced via `<BentoGrid stagger>`. */
+
+/* ============================================================================
+   LAYOUT SYSTEM — plain-CSS bento/mosaic grid + section helpers.
+   De-Tailwinded from shelfwood.co's BentoGrid (4/8/12 cols, gap-6) so mosaics
+   compose without a Tailwind toolchain.
+   ========================================================================== */
+
+/* Layout utilities (.talos-grid, .col-span-*, .talos-pad, .talos-eyebrow,
+   .talos-dot, .talos-stack/.talos-row/.talos-muted) live in talos-layout.css —
+   imported alongside this file via all.css, or on its own. */
+
+/* When a panel is itself the link (as="a"), don't let the browser underline
+   its child text — the panel is the affordance, not the words. */
+a.glass-panel,
+a.glass-panel .glass-panel-content { text-decoration: none; color: inherit; }
+
+/* Section + label vocabulary — slug + gradient rule (the eyebrow moved to
+   talos-layout.css). */
+.talos-slug {
+  font-family: var(--talos-font-display);
+  font-size: 0.68rem;
+  letter-spacing: var(--talos-tracking-hud-tight);
+  color: var(--talos-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+/* Gradient divider — bright at left, fades to transparent. */
+.talos-rule {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(
+    to right,
+    hsl(var(--talos-foreground-hsl) / 0.2) 0%,
+    hsl(var(--talos-foreground-hsl) / 0.06) 65%,
+    transparent 100%
+  );
+}
+/* ----------------------------------------------------------------------------
+   SCROLL UTILITIES — opt-in classes for a scroll container.
+     .talos-scroll--hidden  scrollable (wheel, touch, keyboard), no visible bar.
+                            Pair with a visible overflow cue (e.g. --fade).
+     .talos-scroll--fade    fades the block edges that have more content past
+                            them. Where scroll-driven animations exist the fade
+                            follows the scroll position (top fades in once you
+                            have scrolled, bottom fades out at the end) and is
+                            absent when nothing overflows; elsewhere the bottom
+                            edge fades as a static "more below" cue.
+   Depth: --talos-scroll-fade.
+   -------------------------------------------------------------------------- */
+.talos-scroll--hidden {
+  overflow: auto;
+  scrollbar-width: none;
+}
+.talos-scroll--hidden::-webkit-scrollbar {
+  display: none;
+}
+
+.talos-scroll--fade {
+  --_fade-start: 0px;
+  --_fade-end: var(--talos-scroll-fade);
+  overflow: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--_fade-start), #000 calc(100% - var(--_fade-end)), transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 var(--_fade-start), #000 calc(100% - var(--_fade-end)), transparent 100%);
+}
+@supports (animation-timeline: scroll()) {
+  .talos-scroll--fade {
+    --_fade-end: 0px;
+    animation: talos-scroll-fade linear both;
+    animation-timeline: scroll(self block);
+  }
+}
+@keyframes talos-scroll-fade {
+  0%   { --_fade-start: 0px;                    --_fade-end: var(--talos-scroll-fade); }
+  10%, 90% { --_fade-start: var(--talos-scroll-fade); --_fade-end: var(--talos-scroll-fade); }
+  100% { --_fade-start: var(--talos-scroll-fade); --_fade-end: 0px; }
+}
+
+/* ----------------------------------------------------------------------------
+   STATUS PULSE — shared keyframe for the status dot (talos-layout.css), status
+   badge dot (talos-feedback.css), live log/table rows (talos-data.css) and the
+   timeline now-mark. Defined here because talos.css is the one sheet every
+   module sits on; the cadence (2.4s) is a status signal, not chrome motion.
+   -------------------------------------------------------------------------- */
+@keyframes talos-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* ----------------------------------------------------------------------------
+   Reduced-motion + touch fallbacks.
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .glass-panel::after { display: none; }
+  .interactive-panel:hover { --talos-lift: 0px; }
+}
+@media (hover: none) {
+  .glass-panel::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-panel { transition: none; }
+  .interactive-panel:hover { --talos-lift: 0px; }
+  /* the focus edge stays; only the brightness pulse goes */
+  .interactive-panel:focus-visible,
+  .glass-panel:focus-visible { animation: none; }
+}
+
+} /* @layer components.talos */

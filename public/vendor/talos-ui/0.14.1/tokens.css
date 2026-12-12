@@ -1,0 +1,262 @@
+/* ============================================================================
+   @j_shelfwood/talos-ui — TOKENS
+   Plain-CSS custom properties. No Tailwind required.
+   Import this once at the root of a project (or import talos.css, which
+   includes it). Self-hosted Oxanium variable font, two unicode-range subsets.
+   Font files resolve relative to THIS stylesheet (./fonts/*).
+   ========================================================================== */
+
+@font-face {
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/oxanium-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Oxanium";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/oxanium-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Layer order, declared here because tokens.css is the first talos sheet any
+   import path loads: base < components < utilities. talos.css and all.css
+   repeat the same statement; a repeat is a no-op. */
+@layer base.talos, components.talos, utilities.talos;
+
+@layer base.talos {
+:root {
+  /* --- Typography -------------------------------------------------------- */
+  /* Display face for HUD/sci-fi headings (anti.space lineage). */
+  --talos-font-display: "Oxanium", "Eurostile", "Bank Gothic", system-ui, sans-serif;
+  --talos-font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Code, logs, tabular readouts. One stack for every module (code, log, kbd). */
+  --talos-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code",
+    "Roboto Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --talos-tracking-hud: 0.18em;
+  --talos-tracking-hud-tight: 0.08em;
+
+  /* --- Color system ------------------------------------------------------ */
+  /* HSL *channel* vars so any layer can compose opacity via hsl(var() / a). */
+  --talos-background-hsl: 0 0% 0%;
+  --talos-foreground-hsl: 0 0% 100%;
+  --talos-primary-hsl: 0 0% 100%;
+  --talos-primary-foreground-hsl: 0 0% 0%;
+  --talos-muted-hsl: 0 0% 10%;
+  --talos-muted-foreground-hsl: 0 0% 60%;
+  --talos-border-hsl: 0 0% 20%;
+  /* Single semantic accent — monochrome direction keeps this minimal. */
+  --talos-accent-hsl: 140 90% 60%;
+
+  /* Resolved convenience colors. */
+  --talos-background: hsl(var(--talos-background-hsl));
+  --talos-foreground: hsl(var(--talos-foreground-hsl));
+  --talos-primary: hsl(var(--talos-primary-hsl));
+  --talos-primary-foreground: hsl(var(--talos-primary-foreground-hsl));
+  --talos-muted: hsl(var(--talos-muted-hsl));
+  --talos-muted-foreground: hsl(var(--talos-muted-foreground-hsl));
+  --talos-border: hsl(var(--talos-border-hsl));
+  --talos-accent: hsl(var(--talos-accent-hsl));
+
+  /* --- HUD chrome -------------------------------------------------------- */
+  --talos-hud-fill: hsl(0 0% 5%);
+  --talos-hud-edge: hsl(0 0% 100% / 0.28);
+  --talos-hud-edge-hot: hsl(0 0% 100% / 0.7);
+  /* Translucent glass surface — for overlaid chrome (file-tree rows, popovers)
+     that sit ON content rather than the page void. Lighter + softer-edged than
+     the opaque --talos-hud-* pair above. */
+  --talos-glass-bg: hsl(var(--talos-foreground-hsl) / 0.03);
+  --talos-glass-border: hsl(var(--talos-foreground-hsl) / 0.12);
+
+  /* --- Chamfer geometry -------------------------------------------------- */
+  --talos-chamfer: 14px;
+  --talos-chamfer-btn: 10px;
+  --talos-chamfer-flag: 8px;
+
+  /* --- Surfaces & shadows ------------------------------------------------ */
+  --talos-shadow: 0 8px 32px hsl(0 0% 0% / 0.28);
+  --talos-shadow-float: 0 18px 48px hsl(0 0% 0% / 0.36),
+    0 4px 16px hsl(0 0% 0% / 0.2);
+
+  /* --- Motion ------------------------------------------------------------ */
+  /* --talos-ease-glass: gentle overshoot for hover/lift
+     --talos-ease-liquid: stronger overshoot for entrance
+     --talos-ease-out: deceleration only */
+  --talos-ease-glass: cubic-bezier(0.22, 0.68, 0, 1.2);
+  --talos-ease-liquid: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --talos-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --talos-dur-fast: 180ms;
+  --talos-dur-mid: 360ms;
+  --talos-dur-slow: 600ms;
+  /* Every transition/animation duration in the CSS layer derives from these
+     three, so overriding them retimes the system. Data-bound periods (the
+     activity-edge rate, status pulse cadence) are telemetry, not chrome motion. */
+  /* Status pulse cadence: live dots, live rows, the timeline now-mark, the
+     reduced-motion spinner. A signal rate, so it does not follow --talos-dur-*. */
+  --talos-pulse-period: 2.4s;
+
+  /* --- Ambient grid ------------------------------------------------------ */
+  --talos-grid-cell: 32px;
+  /* The grid/crosshair derive from --talos-ambient-hsl, a neutral white channel
+     by default. Bind it to a status channel (e.g. var(--talos-warning-hsl)) to
+     make the ambient layer encode aggregate system health — principle 5, the
+     system has a state and it shows. Kept low-alpha so the tint is a *mood*, not
+     a flood; the monochrome default is restored by leaving the var untouched. */
+  --talos-ambient-hsl: 0 0% 100%;
+  --talos-grid-dot: hsl(var(--talos-ambient-hsl) / 0.07);
+  --talos-crosshair: hsl(var(--talos-ambient-hsl) / 0.22);
+
+  /* ======================================================================
+     SEMANTIC TIER — role tokens consumers theme against, NOT raw palette.
+     Components reference these (--talos-surface-2, --talos-danger), so a
+     project re-skins by overriding roles, never by editing component CSS.
+     ====================================================================== */
+
+  /* --- Status channels (HSL channels for opacity composition) ----------- */
+  /* Monochrome direction keeps hues desaturated/utility-only — these light up
+     alerts, badges, validation, progress. Accent stays the brand green. */
+  --talos-success-hsl: 140 90% 60%;
+  --talos-warning-hsl: 38 92% 60%;
+  --talos-danger-hsl: 0 80% 62%;
+  --talos-info-hsl: 205 90% 62%;
+
+  --talos-success: hsl(var(--talos-success-hsl));
+  --talos-warning: hsl(var(--talos-warning-hsl));
+  --talos-danger: hsl(var(--talos-danger-hsl));
+  --talos-info: hsl(var(--talos-info-hsl));
+
+  /* --- Surface elevation ladder ----------------------------------------- */
+  /* surface-0 = page bg; each step lifts toward light. Cards, popovers,
+     menus, modals climb the ladder. */
+  --talos-surface-0: hsl(0 0% 0%);
+  --talos-surface-1: hsl(0 0% 4%);
+  --talos-surface-2: hsl(0 0% 7%);
+  --talos-surface-3: hsl(0 0% 10%);
+  --talos-surface-4: hsl(0 0% 14%);
+  --talos-overlay-scrim: hsl(0 0% 0% / 0.66);
+
+  /* --- Text roles ------------------------------------------------------- */
+  --talos-text-primary: hsl(0 0% 100% / 0.92);
+  --talos-text-secondary: hsl(0 0% 100% / 0.62);
+  /* Tertiary is used for small help/meta text, so it must clear WCAG AA
+     (4.5:1): 0.5 alpha measures 6.3:1 on surface-1 and 5.0:1 on surface-4.
+     Disabled stays below AA on purpose (WCAG exempts inactive controls). */
+  --talos-text-tertiary: hsl(0 0% 100% / 0.5);
+  --talos-text-disabled: hsl(0 0% 100% / 0.28);
+  --talos-text-on-accent: hsl(0 0% 0%);
+
+  /* --- Edge roles ------------------------------------------------------- */
+  /* edge-default is the resting edge of a control (input, select, button
+     variants): 0.36 alpha clears the WCAG 1.4.11 non-text 3:1 floor on every
+     surface step (3.1:1 on surface-0, 3.3:1 on surface-4). edge-strong is the
+     hover/active step above it. edge-subtle is decorative only (dividers,
+     flags), never the sole boundary of an interactive. */
+  --talos-edge-subtle: hsl(0 0% 100% / 0.12);
+  --talos-edge-default: hsl(0 0% 100% / 0.36);
+  --talos-edge-strong: hsl(0 0% 100% / 0.55);
+
+  /* --- Focus ring (one system for every interactive) -------------------- */
+  --talos-focus-ring: hsl(0 0% 100%);
+  --talos-focus-ring-width: 2px;
+  --talos-focus-ring-offset: 2px;
+
+  /* --- Radius scale (chamfer is the brand; radius for non-cut elements) -- */
+  --talos-radius-sm: 2px;
+  --talos-radius-md: 4px;
+  --talos-radius-lg: 8px;
+
+  /* --- Spacing scale (density-aware) ------------------------------------ */
+  --talos-space-1: 0.25rem;
+  --talos-space-2: 0.5rem;
+  --talos-space-3: 0.75rem;
+  --talos-space-4: 1rem;
+  --talos-space-5: 1.5rem;
+  --talos-space-6: 2rem;
+  --talos-space-8: 3rem;
+
+  /* --- Type scale ------------------------------------------------------- */
+  --talos-text-2xs: 0.625rem;
+  --talos-text-xs: 0.7rem;
+  --talos-text-sm: 0.8rem;
+  --talos-text-base: 0.9rem;
+  --talos-text-md: 1rem;
+  --talos-text-lg: 1.25rem;
+  --talos-text-xl: 1.75rem;
+  --talos-text-2xl: 2.5rem;
+
+  /* --- z-index ladder --------------------------------------------------- */
+  --talos-z-sticky: 100;
+  --talos-z-overlay: 1000;
+  --talos-z-modal: 1100;
+  --talos-z-popover: 1150; /* above a modal it opens from, below toasts */
+  --talos-z-toast: 1200;
+  --talos-z-tooltip: 1300;
+
+  /* --- Control sizing (density-aware via --talos-density-scale) ---------- */
+  /* The --talos-control-h-* heights derive from it in the density block below. */
+  --talos-density-scale: 1;
+
+  /* --- Scrollbars -------------------------------------------------------- */
+  /* Thin, square, monochrome. talos.css applies them at the root; any scroll
+     container may rebind them (a log, a console zone). */
+  --talos-scrollbar-thumb: hsl(var(--talos-foreground-hsl) / 0.18);
+  --talos-scrollbar-thumb-hover: hsl(var(--talos-foreground-hsl) / 0.32);
+  --talos-scrollbar-track: transparent;
+  --talos-scrollbar-size: 8px;
+  /* Edge-fade depth for .talos-scroll--fade. */
+  --talos-scroll-fade: 1.5rem;
+
+  /* --- Terminal surface (talos-terminal.css) ----------------------------- */
+  /* A mono transcript surface. Every value maps onto a surface, text or band
+     token, so a consumer with its own feed palette (bg, fg, dim, ok, bad,
+     wait) rebinds these instead of hard-coding hex in a component. */
+  --talos-terminal-bg: var(--talos-surface-1);
+  --talos-terminal-fg: var(--talos-text-primary);
+  --talos-terminal-out: var(--talos-text-secondary);
+  --talos-terminal-dim: var(--talos-text-tertiary);
+  --talos-terminal-prompt: var(--talos-text-tertiary);
+  --talos-terminal-ok: var(--talos-success);
+  --talos-terminal-warn: var(--talos-warning);
+  --talos-terminal-err: var(--talos-danger);
+  --talos-terminal-hl: hsl(var(--talos-foreground-hsl) / 0.07);
+  --talos-terminal-glyph: "$ ";
+}
+
+/* Density mode — set [data-talos-density="compact"] on a container/root. */
+[data-talos-density="compact"] {
+  --talos-density-scale: 0.85;
+  --talos-space-4: 0.75rem;
+  --talos-space-5: 1rem;
+  --talos-space-6: 1.5rem;
+}
+
+/* Control heights. A custom property's calc() resolves on the element that
+   declares it and descendants inherit the result, so the heights are declared
+   again wherever a density is set: a compact container's scale then reaches the
+   controls inside it, not only a scale set on :root. */
+:root,
+[data-talos-density] {
+  --talos-control-h-sm: calc(2.25rem * var(--talos-density-scale));
+  --talos-control-h-md: calc(2.5rem * var(--talos-density-scale));
+  --talos-control-h-lg: calc(3rem * var(--talos-density-scale));
+}
+
+} /* @layer base.talos */
+
+/* Shared focus-ring utility. In the utilities layer so it beats a
+   component's own `outline: none` (components.talos) at any specificity;
+   unlayered consumer CSS still wins. */
+@layer utilities.talos {
+  .talos-focus-ring:focus-visible {
+    outline: var(--talos-focus-ring-width) solid var(--talos-focus-ring);
+    outline-offset: var(--talos-focus-ring-offset);
+  }
+}
