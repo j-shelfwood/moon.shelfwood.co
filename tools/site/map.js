@@ -68,7 +68,8 @@ def('Map', 'towns', 'Settlements', '#ffffff', D.names.length, true, () => {
 /** Building footprints from moon.wrp (tools/build-buildings.ts): fill by model height, white tick towards the front. */
 const footprints = (() => {
   if (!window.BUILDINGS) return null;
-  const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup(), n = [0, 0];
+  const { models, f } = window.BUILDINGS, enter = L.layerGroup(), props = L.layerGroup(), pipes = L.layerGroup(), n = [0, 0, 0];
+  const PIPE = /^(pipeline_segment|pipeline_support|largepipe|pipe\d|mooncable)/;
   const HEIGHTS = [[30, '#ff1744', 0.75], [15, '#ff9100', 0.6], [8, '#ffd740', 0.45], [0, '#cfd8dc', 0.3]];
   const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   for (let i = 0; i < f.length; i += 9) {
@@ -77,18 +78,20 @@ const footprints = (() => {
     const big = kind === '1', [, fill, op] = HEIGHTS.find(([min]) => h >= min);
     const cx = (c[0][0] + c[2][0]) / 2, cz = (c[0][1] + c[2][1]) / 2, fx = (c[2][0] + c[3][0]) / 2, fz = (c[2][1] + c[3][1]) / 2;
     const facing = COMPASS[Math.round(((Math.atan2(fx - cx, fz - cz) * 180 / Math.PI + 360) % 360) / 45) % 8];
-    n[+big]++;
-    const g = big ? enter : props;
+    const pipe = !big && PIPE.test(id);
+    n[pipe ? 2 : +big]++;
+    const g = big ? enter : pipe ? pipes : props;
     L.polygon(c.map(([x, z]) => P(x, z)), { color: big ? '#ffe082' : '#eceff1', weight: big ? 1.2 : 0.8, opacity: big ? 0.95 : 0.85, fillColor: fill, fillOpacity: op })
       .bindTooltip(`<b>${name}</b>${big ? ' (enterable)' : ''}<br>${h} m tall, front faces ${facing}<br><span style="opacity:.6">${id}</span>`, { sticky: true }).addTo(g);
     if (h >= 8) L.polyline([P(cx, cz), P(fx, fz)], { color: '#fff', weight: 2, opacity: 0.9, interactive: false }).addTo(g);
   }
-  return { enter, props, n };
+  return { enter, props, pipes, n };
 })();
 const box = (fill, stroke) => `<span class="lg" style="background:${fill};border-color:${stroke}"></span>`;
 const heightLegend = `<div>${box('#ff1744bf', '#fff')}30 m and taller</div><div>${box('#ff910099', '#fff')}15 to 30 m</div><div>${box('#ffd74073', '#fff')}8 to 15 m</div><div>${box('#cfd8dc4d', '#fff')}under 8 m</div><div>${box('transparent', '#ffe082')}yellow outline: enterable</div><div><span class="lg" style="border:0;height:2px;background:#fff"></span>white tick: the front</div>`;
 if (footprints) {
   def('Map', 'buildings', 'Buildings you can enter', '#ffca28', footprints.n[1], true, () => footprints.enter, heightLegend);
+  def('Map', 'pipes', 'Pipelines and cables', '#eceff1', footprints.n[2], true, () => footprints.pipes);
   def('Map', 'props', 'Structures and props', '#90a4ae', footprints.n[0], false, () => footprints.props);
 }
 
