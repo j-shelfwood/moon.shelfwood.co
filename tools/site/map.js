@@ -92,12 +92,36 @@ if (footprints) {
   def('Map', 'props', 'Structures and props', '#90a4ae', footprints.n[0], false, () => footprints.props);
 }
 
+/** Icons for the rarer categories, drawn as round badges in the category colour; common spawners stay dots. */
+const svg = body => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const ICONS = {
+  oxygen: svg('<rect x="8" y="7" width="8" height="14" rx="3" fill="currentColor" stroke="none"/><path d="M12 7V3M9 3h6"/>'),
+  water: svg('<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z" fill="currentColor" stroke="none"/>'),
+  hab: svg('<path d="M4 18a8 8 0 0 1 16 0z"/><path d="M3 18h18"/><path d="M10 18v-3h4v3"/>'),
+  firepoint: svg('<path d="M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5.5.3 1.8 1 2.8 2 3.3C12 9 11.5 6 12 3z" fill="currentColor" stroke="none"/>'),
+  medhab: svg('<path d="M12 6v12M6 12h12" stroke-width="3.5"/>'),
+  greenhouse: svg('<path d="M12 20v-8"/><path d="M12 12c0-4-3-6.5-7-6.5 0 4 3 6.5 7 6.5zM12 11c0-3.5 2.5-6 6.5-6 0 3.5-2.5 6-6.5 6z" fill="currentColor"/>'),
+  terminal: svg('<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4M7 9l2 2-2 2M11 13h4"/>'),
+  key1: 'L1', key2: 'L2', key3: 'L3', key4: 'L4',
+  sealed: svg('<rect x="3" y="7" width="15" height="10" rx="1.5"/><path d="M21 10.5v3"/><path d="M11 9l-2 3h3l-2 3" />'),
+};
+/** Black or white icon, whichever reads better on the badge colour. */
+const ink = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#000' : '#fff'; };
+/** Keycards are card-shaped badges with their level; the rest are round badges with a glyph. */
+const isCard = k => /^key\d$/.test(k);
+const badge = (k, col, size = 24) => isCard(k)
+  ? `<span class="badge card" style="width:${Math.round(size * 1.25)}px;height:${Math.round(size * 0.85)}px;font-size:${Math.round(size * 0.45)}px;background:${col};color:${ink(col)}">${ICONS[k]}</span>`
+  : `<span class="badge" style="width:${size}px;height:${size}px;background:${col};color:${ink(col)}">${ICONS[k]}</span>`;
+const iconMarker = (x, z, k, col) => {
+  const [w, h] = isCard(k) ? [30, 20] : [24, 24];
+  return L.marker(P(x, z), { icon: L.divIcon({ className: '', html: badge(k, col), iconSize: [w, h], iconAnchor: [w / 2, h / 2], popupAnchor: [0, -h / 2] }), zIndexOffset: isCard(k) ? 500 : 0 });
+};
 const catLayer = k => () => {
   const g = L.layerGroup(), c = D.cats[k];
   for (const [x, z, m] of c.pts) {
     let extra = '';
     if (k === 'terminal') { const t = D.terms.find(t => t.x === x && t.z === z); extra = `<br>Listed sites in range (1500 m): ${t && t.sites.length ? t.sites.join(', ') : 'none'}`; }
-    dot(x, z, c.color).bindPopup(`<b>${c.label}</b><br>${m}<br>${pos(x, z)}${extra}`).addTo(g);
+    (ICONS[k] ? iconMarker(x, z, k, c.color) : dot(x, z, c.color)).bindPopup(`<b>${c.label}</b><br>${m}<br>${pos(x, z)}${extra}`).addTo(g);
   }
   return g;
 };
@@ -201,7 +225,7 @@ function renderLayerPanel() {
     const ls = LAYERS.filter(l => l.mode === MODE && l.group === grp), open = !closedGroups.has(grp);
     h += `<section class="grp"><button class="grp-h" aria-expanded="${open}" data-g="${grp}"><span>${grp}</span><span class="ct">${ls.filter(l => wanted.has(l.key)).length}/${ls.length}</span></button><div class="grp-b"${open ? '' : ' hidden'}>`;
     for (const l of ls) {
-      h += `<button class="lay" data-k="${l.key}" aria-pressed="${wanted.has(l.key)}"><span class="sw" style="background:${l.col}"></span><span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}</button>`;
+      h += `<button class="lay" data-k="${l.key}" aria-pressed="${wanted.has(l.key)}">${ICONS[l.key] ? badge(l.key, l.col, 18) : `<span class="sw" style="background:${l.col}"></span>`}<span class="t">${l.name}</span>${l.count != null ? `<span class="ct">${l.count}</span>` : ''}</button>`;
       if (l.sub) h += `<div class="sub" id="sub-${l.key}"${wanted.has(l.key) ? '' : ' hidden'}>${l.sub}</div>`;
     }
     h += '</div></section>';

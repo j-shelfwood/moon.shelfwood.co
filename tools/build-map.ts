@@ -43,7 +43,7 @@ for (let i = 0; i * 6 < gateNums.length; i++) {
 const CATS: [string, string, RegExp, boolean, string][] = [
   ["oxygen", "Oxygen station|#40c4ff", /moon_oxygenstation/, true, "Survival"],
   ["water", "Water tank|#2979ff", /moon_watertank/, true, "Survival"],
-  ["hab", "Pressurizable hab|#00e5ff", /hab_online_single\.p3d/, false, "Survival"],
+  ["hab", "Pressurizable hab|#00897b", /hab_online_single\.p3d/, false, "Survival"],
   ["firepoint", "Electrolyzer fire point|#ff6e40", /squat_building_fireplace/, false, "Survival"],
   ["medhab", "Med hab (not pressurized)|#ff80ab", /medhab/, false, "Survival"],
   ["greenhouse", "Greenhouse|#76ff03", /moon_greenhouse\.p3d/, false, "Survival"],

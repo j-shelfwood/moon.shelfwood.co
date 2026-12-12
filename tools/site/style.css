@@ -82,6 +82,10 @@ table.k tr[data-x]{cursor:pointer}table.k tr[data-x]:hover{background:var(--hi)}
 .site{color:#ffeb3b;font-size:11px}.gate{color:#e040fb}.room{font-size:12px;color:#cfd8dc;text-transform:uppercase;letter-spacing:.08em}
 .glbl{color:#fff9;font:600 11px ui-monospace;text-shadow:0 0 3px #000;white-space:nowrap}
 .door{display:flex;align-items:center;justify-content:center;border:2px solid #000;border-radius:3px;font:700 10px system-ui;color:#000;box-sizing:border-box}
+.badge{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #000c;box-sizing:border-box;box-shadow:0 1px 3px #000a;flex:none}
+.badge.card{border-radius:4px;line-height:1;font-weight:800;font-family:system-ui;letter-spacing:-.02em}
+.lay .badge svg{width:11px;height:11px}
+.lay .badge{opacity:.4}.lay[aria-pressed=true] .badge{opacity:1}
 .pin{border-radius:50%;border:3px solid;box-sizing:border-box;box-shadow:0 0 0 1px #000}
 .door.high{border-style:dashed;opacity:.6}
 .leaflet-container{background:#0b0c0e}
